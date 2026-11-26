@@ -7,6 +7,13 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
+from app.complaints import (
+    Complaint,
+    GoodStandingCertificate,
+    Ground,
+    Order,
+    OrderType,
+)
 from app.ledger import Direction, Entry
 from app.state_machine import Case, Role, State
 
@@ -68,6 +75,42 @@ CREATE TABLE IF NOT EXISTS ocr_jobs (
     below_threshold INTEGER NOT NULL,
     created_at TEXT NOT NULL,
     FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS complaints (
+    case_id TEXT PRIMARY KEY,
+    complainant_name TEXT NOT NULL,
+    complainant_email TEXT NOT NULL,
+    complainant_phone TEXT NOT NULL,
+    respondent_advocate TEXT NOT NULL,
+    respondent_firm TEXT NOT NULL,
+    grounds_json TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    remedy_requested TEXT NOT NULL,
+    requested_amount TEXT,
+    submitted_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS acc_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL,
+    order_type TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    issued_by TEXT NOT NULL,
+    amount TEXT,
+    issued_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS good_standing_certificates (
+    number TEXT PRIMARY KEY,
+    advocate_name TEXT NOT NULL,
+    roll_number TEXT NOT NULL,
+    issued_by TEXT NOT NULL,
+    issued_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    valid_until TEXT
 );
 """
 
@@ -214,5 +257,153 @@ def get_ocr_job(connection: sqlite3.Connection, job_id: int) -> dict | None:
 def ocr_jobs_for_case(connection: sqlite3.Connection, case_id: str) -> list[dict]:
     rows = connection.execute(
         "SELECT * FROM ocr_jobs WHERE case_id = ? ORDER BY id", (case_id,)
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def save_complaint(connection: sqlite3.Connection, complaint: Complaint) -> None:
+    connection.execute(
+        """INSERT INTO complaints
+           (case_id, complainant_name, complainant_email, complainant_phone,
+            respondent_advocate, respondent_firm, grounds_json, summary,
+            remedy_requested, requested_amount, submitted_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(case_id) DO UPDATE SET
+             complainant_name=excluded.complainant_name,
+             complainant_email=excluded.complainant_email,
+             complainant_phone=excluded.complainant_phone,
+             respondent_advocate=excluded.respondent_advocate,
+             respondent_firm=excluded.respondent_firm,
+             grounds_json=excluded.grounds_json,
+             summary=excluded.summary,
+             remedy_requested=excluded.remedy_requested,
+             requested_amount=excluded.requested_amount,
+             submitted_at=excluded.submitted_at""",
+        (
+            complaint.case_id,
+            complaint.complainant_name,
+            complaint.complainant_email,
+            complaint.complainant_phone,
+            complaint.respondent_advocate,
+            complaint.respondent_firm,
+            json.dumps([ground.value for ground in complaint.grounds]),
+            complaint.summary,
+            complaint.remedy_requested,
+            None if complaint.requested_amount is None else str(complaint.requested_amount),
+            complaint.submitted_at,
+        ),
+    )
+    connection.commit()
+
+
+def load_complaint(connection: sqlite3.Connection, case_id: str) -> Complaint | None:
+    row = connection.execute(
+        "SELECT * FROM complaints WHERE case_id = ?", (case_id,)
+    ).fetchone()
+    if row is None:
+        return None
+    return Complaint(
+        case_id=row["case_id"],
+        complainant_name=row["complainant_name"],
+        complainant_email=row["complainant_email"],
+        complainant_phone=row["complainant_phone"],
+        respondent_advocate=row["respondent_advocate"],
+        respondent_firm=row["respondent_firm"],
+        grounds=tuple(Ground(value) for value in json.loads(row["grounds_json"])),
+        summary=row["summary"],
+        remedy_requested=row["remedy_requested"],
+        requested_amount=(
+            Decimal(row["requested_amount"]) if row["requested_amount"] is not None else None
+        ),
+        submitted_at=row["submitted_at"],
+    )
+
+
+def all_cases(connection: sqlite3.Connection) -> list[dict]:
+    rows = connection.execute(
+        """SELECT cases.id, cases.state, complaints.respondent_advocate,
+                  complaints.respondent_firm, complaints.grounds_json
+           FROM cases LEFT JOIN complaints ON complaints.case_id = cases.id
+           ORDER BY cases.id"""
+    ).fetchall()
+    return [
+        {
+            "id": row["id"],
+            "state": row["state"],
+            "respondent_advocate": row["respondent_advocate"],
+            "respondent_firm": row["respondent_firm"],
+            "grounds": json.loads(row["grounds_json"]) if row["grounds_json"] else [],
+        }
+        for row in rows
+    ]
+
+
+def add_order(connection: sqlite3.Connection, order: Order) -> int:
+    cursor = connection.execute(
+        """INSERT INTO acc_orders
+           (case_id, order_type, rationale, issued_by, amount, issued_at)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (
+            order.case_id,
+            order.order_type.value,
+            order.rationale,
+            order.issued_by,
+            None if order.amount is None else str(order.amount),
+            order.issued_at,
+        ),
+    )
+    connection.commit()
+    return int(cursor.lastrowid)
+
+
+def orders_for_case(connection: sqlite3.Connection, case_id: str) -> list[dict]:
+    rows = connection.execute(
+        "SELECT * FROM acc_orders WHERE case_id = ? ORDER BY id", (case_id,)
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def save_certificate(
+    connection: sqlite3.Connection, certificate: GoodStandingCertificate
+) -> None:
+    connection.execute(
+        """INSERT INTO good_standing_certificates
+           (number, advocate_name, roll_number, issued_by, issued_at, status, valid_until)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (
+            certificate.number,
+            certificate.advocate_name,
+            certificate.roll_number,
+            certificate.issued_by,
+            certificate.issued_at,
+            certificate.status,
+            certificate.valid_until,
+        ),
+    )
+    connection.commit()
+
+
+def certificate_by_number(
+    connection: sqlite3.Connection, number: str
+) -> GoodStandingCertificate | None:
+    row = connection.execute(
+        "SELECT * FROM good_standing_certificates WHERE number = ?", (number,)
+    ).fetchone()
+    if row is None:
+        return None
+    return GoodStandingCertificate(
+        number=row["number"],
+        advocate_name=row["advocate_name"],
+        roll_number=row["roll_number"],
+        issued_by=row["issued_by"],
+        issued_at=row["issued_at"],
+        status=row["status"],
+        valid_until=row["valid_until"],
+    )
+
+
+def all_certificates(connection: sqlite3.Connection) -> list[dict]:
+    rows = connection.execute(
+        "SELECT * FROM good_standing_certificates ORDER BY issued_at DESC"
     ).fetchall()
     return [dict(row) for row in rows]

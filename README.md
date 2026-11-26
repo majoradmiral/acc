@@ -1,6 +1,8 @@
 # ACC Workbench
 
-Local deterministic workbench for complaints, evidence, client-funds ledgers, and tribunal case progression.
+Local deterministic workbench for the Advocates Complaints Commission (ACC) process:
+complaint intake, evidence, client-funds ledgers, IHADR settlement, ACC direct
+orders, ADT prosecution, good-standing certificates, and public guidance.
 
 ## Run
 
@@ -10,6 +12,32 @@ python -m uvicorn app.api:app --reload
 ```
 
 Open `http://127.0.0.1:8000/docs`.
+
+### Workbench sections
+
+- **Case workbench** — register a complaint, issue the advocate notice, investigate,
+  refer to IHADR, file ADT charges, record pleas/rulings, reconcile client funds,
+  and issue ACC direct orders.
+- **File complaint** — capture the ACC Help Form details, choose statutory grounds,
+  attach an evidence file, and receive a case reference plus a document checklist.
+- **Grounds & documents** — guidance on each ground of professional misconduct and
+  the official ACC contact details.
+- **Good standing** — issue and verify local demonstration Certificates of Good Standing.
+
+### Main API routes
+
+| Route | Purpose |
+|---|---|
+| `POST /complaints/intake` | File a formal complaint and open a case |
+| `GET /complaints/{case_id}/details` | Complaint, grounds, evidence and document checklist |
+| `GET /cases`, `GET /cases/{case_id}` | Track cases and their state-machine position |
+| `POST /cases/{case_id}/transitions` | Role-checked case progression with guarded sign-offs |
+| `POST /cases/{case_id}/evidence` | Upload evidence (SHA-256, UTC timestamp, best-effort OCR/PII masking) |
+| `GET /cases/{case_id}/ledger` | Deterministic client-funds reconciliation |
+| `POST /cases/{case_id}/orders`, `GET /cases/{case_id}/orders` | ACC direct orders, including the KSh 100,000 award cap |
+| `GET /grounds`, `GET /reference/orders` | Misconduct grounds and order-type reference data |
+| `POST /certificates`, `GET /certificates/{number}` | Good-standing certificates |
+| `GET /reference/contact` | ACC mandate and official contact details |
 
 Run the API and accessible web workbench together:
 

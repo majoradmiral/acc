@@ -6,5 +6,6 @@ node_modules/
 dist/
 web/node_modules/
 web/dist/
+*.tsbuildinfo
 acc.db
 uploads/

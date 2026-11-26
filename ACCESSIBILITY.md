@@ -40,6 +40,16 @@
 - `tsc -b && vite build`: could not execute (TypeScript install incomplete: `../lib/tsc.js` missing; cannot re-install without network).
 - Color contrast was verified by manual luminance computation rather than a rendering engine.
 
+## End-to-end extension review
+
+The added sections (**File complaint**, **Grounds & documents**, **Good standing**)
+keep the same patterns: every input has a visible `<label>` linked by `id`,
+ground and order groups use `<fieldset>`/`<legend>`, status messages use
+`aria-live="polite"`, section panels use `aria-labelledby`, and the navigation
+buttons expose `aria-current="page"`. Focus-visible styling from the Week 1 fix
+covers the new buttons, inputs, selects and links. Text/background pairs reuse
+the verified palette, including the yellow checklist markers on white panels.
+
 ## Recommendations (deferred / out of Week 1 scope)
 
 - Install axe-core or Lighthouse in CI and run an automated audit once network/tooling is available.

@@ -10,15 +10,38 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from uuid import uuid4
 
 from app.adapters import ECitizenAdapter, JudiciaryCTSAdapter, LSKAdvocatesRollAdapter, OAGRegistryAdapter
+from app.complaints import (
+    COMPENSATION_LIMIT,
+    GROUND_INFO,
+    ORDER_INFO,
+    Complaint,
+    ComplaintValidationError,
+    GoodStandingCertificate,
+    Ground,
+    Order,
+    OrderValidationError,
+    OrderType,
+    generate_case_id,
+    utc_now,
+)
 from app.db import (
     add_ledger_entry,
+    add_order,
+    all_cases,
+    all_certificates,
+    certificate_by_number,
     connect,
     ledger_entries,
     load_case,
+    load_complaint,
     ocr_jobs_for_case,
+    orders_for_case,
     save_case,
+    save_certificate,
+    save_complaint,
     save_ocr_job,
     verify_ledger_entry,
 )
@@ -68,6 +91,46 @@ class LedgerEntryRequest(BaseModel):
     human_verified: bool = False
 
 
+class ComplaintRequest(BaseModel):
+    case_id: str | None = None
+    complainant_name: str
+    complainant_email: str
+    complainant_phone: str
+    respondent_advocate: str
+    respondent_firm: str
+    grounds: list[Ground]
+    summary: str
+    remedy_requested: str
+    requested_amount: Decimal | None = None
+
+
+class OrderRequest(BaseModel):
+    order_type: OrderType
+    rationale: str
+    issued_by: str
+    actor_role: Role = Role.INVESTIGATOR
+    amount: Decimal | None = None
+
+
+class CertificateRequest(BaseModel):
+    advocate_name: str
+    roll_number: str
+    issued_by: str
+    status: str = "GOOD_STANDING"
+    valid_until: date | None = None
+
+
+CONTACT = {
+    "department": "Advocates Complaints Commission, Office of the Attorney General",
+    "legal_basis": "Section 53(1) of the Advocates Act (Cap. 16)",
+    "physical_address": "Cooperative Bank House, 20th Floor, Haile Selassie Avenue, Nairobi",
+    "postal_address": "P.O. Box 48048 - 00100, Nairobi",
+    "telephone": ["+254-20-2224029", "+254-20-251915"],
+    "email": "acc@ag.go.ke",
+    "portal": "https://acc.go.ke/contact/",
+}
+
+
 @app.post("/cases")
 def create_case(case_id: str = Query(..., min_length=1)) -> dict:
     if load_case(connection, case_id):
@@ -86,6 +149,189 @@ def create_complaint(case_id: str = Query(..., min_length=1)) -> dict:
 @app.get("/complaints/{case_id}")
 def get_complaint(case_id: str) -> dict:
     return get_case(case_id)
+
+
+@app.post("/complaints/intake")
+def file_complaint(body: ComplaintRequest) -> dict:
+    """File a formal complaint (ACC Help Form data) and open a case file."""
+    case_id = (body.case_id or generate_case_id()).strip()
+    if load_case(connection, case_id):
+        raise HTTPException(status_code=409, detail="case already exists")
+    complaint = Complaint(
+        case_id=case_id,
+        complainant_name=body.complainant_name,
+        complainant_email=body.complainant_email,
+        complainant_phone=body.complainant_phone,
+        respondent_advocate=body.respondent_advocate,
+        respondent_firm=body.respondent_firm,
+        grounds=tuple(body.grounds),
+        summary=body.summary,
+        remedy_requested=body.remedy_requested,
+        requested_amount=body.requested_amount,
+        submitted_at=utc_now(),
+    )
+    try:
+        complaint.validate()
+    except ComplaintValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    save_case(connection, Case(case_id))
+    save_complaint(connection, complaint)
+    return {
+        "id": case_id,
+        "state": State.SUBMITTED.value,
+        "flags": [],
+        "required_documents": complaint.required_documents(),
+        "submitted_at": complaint.submitted_at,
+    }
+
+
+@app.get("/complaints/{case_id}/details")
+def get_complaint_details(case_id: str) -> dict:
+    complaint = load_complaint(connection, case_id)
+    if complaint is None:
+        raise HTTPException(status_code=404, detail="complaint not found")
+    evidence = connection.execute(
+        "SELECT id, filename, uploaded_at FROM evidence WHERE case_id = ? ORDER BY uploaded_at",
+        (case_id,),
+    ).fetchall()
+    return {
+        "case_id": case_id,
+        "complainant": {
+            "name": complaint.complainant_name,
+            "email": complaint.complainant_email,
+            "phone": complaint.complainant_phone,
+        },
+        "respondent": {
+            "advocate": complaint.respondent_advocate,
+            "firm": complaint.respondent_firm,
+        },
+        "grounds": [ground.value for ground in complaint.grounds],
+        "summary": complaint.summary,
+        "remedy_requested": complaint.remedy_requested,
+        "requested_amount": (
+            str(complaint.requested_amount) if complaint.requested_amount is not None else None
+        ),
+        "submitted_at": complaint.submitted_at,
+        "required_documents": complaint.required_documents(),
+        "documents_on_file": [dict(row) for row in evidence],
+    }
+
+
+@app.get("/cases")
+def list_cases() -> list[dict]:
+    return all_cases(connection)
+
+
+@app.get("/grounds")
+def list_grounds() -> list[dict]:
+    return [
+        {
+            "code": ground.value,
+            "title": info["title"],
+            "description": info["description"],
+            "required_documents": info["documents"],
+        }
+        for ground, info in GROUND_INFO.items()
+    ]
+
+
+@app.get("/reference/contact")
+def get_contact() -> dict:
+    return CONTACT
+
+
+@app.post("/cases/{case_id}/orders")
+def issue_order(case_id: str, body: OrderRequest) -> dict:
+    if load_case(connection, case_id) is None:
+        raise HTTPException(status_code=404, detail="case not found")
+    order = Order(
+        case_id=case_id,
+        order_type=body.order_type,
+        rationale=body.rationale,
+        issued_by=body.issued_by,
+        amount=body.amount,
+        issued_at=utc_now(),
+    )
+    try:
+        order.validate(body.actor_role)
+    except OrderValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    order_id = add_order(connection, order)
+    return {
+        "id": order_id,
+        "case_id": case_id,
+        "order_type": order.order_type.value,
+        "amount": None if order.amount is None else str(order.amount),
+        "issued_at": order.issued_at,
+        "compensation_limit": str(COMPENSATION_LIMIT),
+    }
+
+
+@app.get("/cases/{case_id}/orders")
+def list_orders(case_id: str) -> list[dict]:
+    if load_case(connection, case_id) is None:
+        raise HTTPException(status_code=404, detail="case not found")
+    return orders_for_case(connection, case_id)
+
+
+@app.post("/certificates")
+def issue_certificate(body: CertificateRequest) -> dict:
+    certificate = GoodStandingCertificate(
+        number=f"COGS-{utc_now()[:4]}-{uuid4().hex[:8].upper()}",
+        advocate_name=body.advocate_name,
+        roll_number=body.roll_number,
+        issued_by=body.issued_by,
+        issued_at=utc_now(),
+        status=body.status,
+        valid_until=body.valid_until.isoformat() if body.valid_until else None,
+    )
+    try:
+        certificate.validate()
+    except ComplaintValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    save_certificate(connection, certificate)
+    return {
+        "number": certificate.number,
+        "advocate_name": certificate.advocate_name,
+        "roll_number": certificate.roll_number,
+        "status": certificate.status,
+        "issued_at": certificate.issued_at,
+        "valid_until": certificate.valid_until,
+    }
+
+
+@app.get("/certificates")
+def list_certificates() -> list[dict]:
+    return all_certificates(connection)
+
+
+@app.get("/certificates/{number}")
+def get_certificate(number: str) -> dict:
+    certificate = certificate_by_number(connection, number)
+    if certificate is None:
+        raise HTTPException(status_code=404, detail="certificate not found")
+    return {
+        "number": certificate.number,
+        "advocate_name": certificate.advocate_name,
+        "roll_number": certificate.roll_number,
+        "issued_by": certificate.issued_by,
+        "issued_at": certificate.issued_at,
+        "status": certificate.status,
+        "valid_until": certificate.valid_until,
+    }
+
+
+@app.get("/reference/orders")
+def list_order_types() -> list[dict]:
+    return [
+        {
+            "code": order_type.value,
+            "title": info["title"],
+            "requires_amount": info["requires_amount"],
+            "allowed_roles": sorted(role.value for role in info["allowed_roles"]),
+        }
+        for order_type, info in ORDER_INFO.items()
+    ]
 
 
 @app.get("/cases/{case_id}")
