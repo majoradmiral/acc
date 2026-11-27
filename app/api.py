@@ -50,10 +50,13 @@ from app.ledger import Direction, Entry, reconcile
 from app.ocr_pipeline import OCRPipeline
 from app.seed import seed_benchmark_cases
 from app.state_machine import Case, Role, State, TransitionError
+from app.control_plane import init_control_plane
+from app.control_plane.routes import router as control_plane_router
 
 
 DATABASE = os.getenv("ACC_DATABASE", "acc.db")
 connection = connect(DATABASE)
+init_control_plane(connection)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -62,6 +65,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="ACC Workbench", version="0.1.0", lifespan=lifespan)
+app.include_router(control_plane_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
