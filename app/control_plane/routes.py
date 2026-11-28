@@ -12,7 +12,8 @@ from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import BaseModel
 from uuid import uuid4
 
-from app.control_plane import audit_log, drafts, registry, suspension
+from app.control_plane import accessibility, audit_log, drafts, registry, suspension
+from app.control_plane.accessibility import AccessibilityReportError
 from app.control_plane.tool_broker import ToolBrokerError, check, is_allowed
 from app.db import connect
 
@@ -387,4 +388,33 @@ def tool_allowlist(agent: str = Path(...)):
 
     allowed = sorted(AGENT_TOOL_ALLOWLIST.get(agent, set()))
     return {"agent": agent, "allowed_tools": allowed}
+
+
+# --------------------------------------------------------------------------- #
+# Accessibility Review Agent (advisory, Plane C only)
+# --------------------------------------------------------------------------- #
+class AccessibilityReportIn(BaseModel):
+    actor_id: str
+    actor_role: str
+    findings: list[dict]
+    tool_results: list[dict] = []
+    agent_version: str = accessibility.ARA_VERSION
+
+
+@router.post("/accessibility/report", status_code=201)
+def create_accessibility_report(body: AccessibilityReportIn):
+    connection = _conn()
+    try:
+        return accessibility.record_report(
+            connection,
+            actor_id=body.actor_id,
+            actor_role=body.actor_role,
+            findings=body.findings,
+            tool_results=body.tool_results,
+            agent_version=body.agent_version,
+        )
+    except AccessibilityReportError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        connection.close()
 

@@ -123,7 +123,7 @@ async function asJson<T>(response: Response): Promise<T | null> {
   return response.ok ? (await response.json()) as T : null;
 }
 
-function App() {
+export function App() {
   const [view, setView] = useState<View>("workbench");
   const [role, setRole] = useState("Registry");
   const [selected, setSelected] = useState("C-GOLDEN");
@@ -178,7 +178,29 @@ function App() {
     if (!drawerOpen) return;
     drawerCloseRef.current?.focus();
     function onKeydown(event: KeyboardEvent) {
-      if (event.key === "Escape") closeDrawer();
+      if (event.key === "Escape") {
+        closeDrawer();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusables = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.drawer button:not([disabled]), .drawer [href], .drawer input:not([disabled]), .drawer select:not([disabled]), .drawer textarea:not([disabled]), .drawer [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
     window.addEventListener("keydown", onKeydown);
     return () => window.removeEventListener("keydown", onKeydown);
@@ -403,7 +425,7 @@ function App() {
         {view === "workbench" && (
           <>
             <aside className="case-list" aria-label="Cases">
-              <h2>Cases</h2>
+              <p className="case-list-title">Cases</p>
               <nav>
                 {cases.map((item) => (
                   <button
@@ -812,4 +834,7 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<React.StrictMode><App /></React.StrictMode>);
+const rootElement = document.getElementById("root");
+if (rootElement) {
+  createRoot(rootElement).render(<React.StrictMode><App /></React.StrictMode>);
+}

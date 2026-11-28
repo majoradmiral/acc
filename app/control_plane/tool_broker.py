@@ -31,6 +31,15 @@ AGENT_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
             "GET /cases/{id}/orders",
         }
     ),
+    # ARA is advisory: it reads accessibility tool output and writes draft
+    # findings to Plane C. It never touches system-of-record case facts.
+    "ARA": frozenset(
+        {
+            "GET /control-plane/drafts",
+            "a11y:scan",
+            "a11y:report",
+        }
+    ),
     # DWA is a system/background agent: it reads case deadlines directly from
     # the database via the service layer and writes drafts to Plane C. It does
     # not invoke system-of-record API tools, so its allowlist is empty.

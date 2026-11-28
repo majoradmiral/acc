@@ -72,7 +72,12 @@ npm run seed
 
 ```powershell
 pytest -q
+npm --prefix web run test:a11y
+npm --prefix web run build
 ```
+
+Accessibility checks and the advisory Accessibility Review Agent (ARA) are
+documented in `ACCESSIBILITY.md` and `agents/accessibility-review-agent.md`.
 
 ## OCR + PII masking (Week 1)
 

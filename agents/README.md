@@ -8,6 +8,7 @@ All write drafts/telemetry only to the governance control plane.
 |---|---|---|---|---|
 | Citizen Help Agent (CHA) | `citizen-help-agent.md` | Complainant / public | Guides Help Form, grounds, evidence and status, step by step | Files without explicit confirmation; gives legal advice; promises outcomes; contacts the advocate |
 | Officer Research Agent (ORA) | `officer-research-agent.md` | ACC officer | Finds and summarises case files; drafts notices/orders/checklists | Issues orders, charges or rulings; exposes other officers' assignments; answers without citations |
+| Accessibility Review Agent (ARA) | `accessibility-review-agent.md` | Developer / reviewer | Reads axe results; drafts accessibility findings and fixes in Plane C | Changes case state; issues orders; applies its own fixes; writes to the system of record |
 | Deadline Watch Agent (DWA) | `deadline-watch-agent.md` | System (background) | Scans all cases for overdue / due-soon deadlines; writes advisory drafts | Transitions case state; issues orders; contacts advocates or complainants |
 
 ## Shared tool contract (proposed)
@@ -23,7 +24,8 @@ All write drafts/telemetry only to the governance control plane.
 | `POST /complaints/intake` | only after human confirm | no | The confirmed payload is user-reviewed, not agent-autonomous. |
 | `POST /cases/{id}/transitions` | no | no | Statutory actions remain human-only. |
 | `POST /cases/{id}/orders` | no | no | ORA produces a draft order; officer submits it. |
-| System-of-record tools | n/a | n/a | DWA reads deadlines via the service layer (DB) and writes drafts to Plane C; no API-tool invocations. |
+| `a11y:scan`, `a11y:report` | no | no | ARA only: reads axe results and drafts findings in Plane C. |
+| System-of-record tools | n/a | n/a | DWA reads deadlines via the service layer (DB) and writes drafts to Plane C; no API-tool invocations. ARA never invokes them. |
 
 ## Standard answer envelope
 

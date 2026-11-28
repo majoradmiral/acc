@@ -20,7 +20,7 @@ button:focus-visible, select:focus-visible, a:focus-visible {
 .role-control { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .role-control select { min-height: 44px; padding: 8px; }
 .shell { max-width: 1200px; margin: 32px auto; display: grid; grid-template-columns: 220px 1fr; gap: 32px; padding: 0 24px; }
-.case-list h2 { margin-top: 0; }
+.case-list-title { margin: 0 0 8px; font-size: 1.5rem; font-weight: 700; }
 .case-list nav { display: grid; gap: 8px; }
 .case-link { width: 100%; border: 0; border-left: 4px solid transparent; background: transparent; text-align: left; padding: 12px; cursor: pointer; }
 .case-link span { display: block; color: #505a5f; margin-top: 4px; }
@@ -94,4 +94,13 @@ button.secondary { background: white; color: #0b0c0c; border-color: #0b0c0c; }
   .case-list nav { grid-template-columns: repeat(2, 1fr); }
   .grid { grid-template-columns: 1fr; }
   .facts div { grid-template-columns: 1fr; gap: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
