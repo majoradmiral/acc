@@ -7,6 +7,7 @@ from app.db import all_cases, load_case, save_case, transaction
 from app.db import right_of_reply as reply_db
 from app.domain.audit import append_audit_event
 from app.domain.guards import GuardError, validate_guard
+from app.domain.jurisdiction import JURISDICTION_CONFIRMED
 from app.domain.right_of_reply import ReplyStatus
 from app.domain.state_machine import Case, Role, TransitionError
 from app.services.errors import ServiceError
@@ -49,6 +50,11 @@ def add_guard(
         case = load_case(connection, case_id)
         if case is None:
             raise ServiceError(404, "case not found")
+        if guard == JURISDICTION_CONFIRMED:
+            raise ServiceError(
+                409,
+                "jurisdiction screening must be recorded via POST /cases/{id}/jurisdiction",
+            )
         try:
             validate_guard(guard, actor_role)
         except GuardError as exc:

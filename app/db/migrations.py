@@ -147,7 +147,31 @@ CREATE INDEX IF NOT EXISTS idx_ror_events_case_id
 """
 
 
-MIGRATIONS: tuple[str, ...] = (SCHEMA, SCHEMA_CP, SCHEMA_RIGHT_OF_REPLY)
+SCHEMA_JURISDICTION = """
+CREATE TABLE IF NOT EXISTS jurisdiction_decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    checked_by TEXT NOT NULL,
+    checked_at TEXT NOT NULL,
+    legal_basis TEXT NOT NULL,
+    checks_json TEXT NOT NULL,
+    referral_body TEXT,
+    actor_id TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_jurisdiction_case_id
+    ON jurisdiction_decisions(case_id);
+"""
+
+
+MIGRATIONS: tuple[str, ...] = (
+    SCHEMA, SCHEMA_CP, SCHEMA_RIGHT_OF_REPLY, SCHEMA_JURISDICTION
+)
 
 SCHEMA_VERSION = len(MIGRATIONS)
 

@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from app.control_plane.routes import router as control_plane_router
 from app.db import get_db
 from app.domain.complaints import Ground, OrderType
+from app.domain.jurisdiction import JurisdictionOutcome
 from app.domain.ledger import Direction
 from app.domain.state_machine import Role
 from app.services import (
@@ -21,6 +22,7 @@ from app.services import (
     complaints,
     evidence,
     integration,
+    jurisdiction,
     ledger,
     orders,
     reference,
@@ -133,6 +135,17 @@ class ReplyReviewRequest(BaseModel):
     reviewed_at: datetime
     reviewed_by: str
     notes: str
+    actor_id: str
+    actor_role: Role
+
+
+class JurisdictionDecisionRequest(BaseModel):
+    outcome: JurisdictionOutcome
+    rationale: str
+    checked_by: str
+    checked_at: datetime
+    checks: list[str]
+    referral_body: str | None = None
     actor_id: str
     actor_role: Role
 
@@ -491,3 +504,44 @@ def get_complaint_reply_status(
     conn: sqlite3.Connection = Depends(get_db),
 ) -> dict:
     return get_reply_status(case_id, conn)
+
+
+# --- Jurisdiction screening --------------------------------------------------
+
+@app.post("/cases/{case_id}/jurisdiction")
+@_translate_errors
+def record_jurisdiction_decision(
+    case_id: str,
+    body: JurisdictionDecisionRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return jurisdiction.record_decision(conn, case_id, **body.model_dump())
+
+
+@app.get("/cases/{case_id}/jurisdiction")
+@_translate_errors
+def get_jurisdiction_status(
+    case_id: str,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return jurisdiction.get_status(conn, case_id)
+
+
+# Week 1-style aliases retained for complaint-centric clients.
+@app.post("/complaints/{case_id}/jurisdiction")
+@_translate_errors
+def record_complaint_jurisdiction_decision(
+    case_id: str,
+    body: JurisdictionDecisionRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return record_jurisdiction_decision(case_id, body, conn)
+
+
+@app.get("/complaints/{case_id}/jurisdiction")
+@_translate_errors
+def get_complaint_jurisdiction_status(
+    case_id: str,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return get_jurisdiction_status(case_id, conn)

@@ -55,7 +55,7 @@ adapters or pipeline.
 | Ledger / reconciliation | Built | Exact `Decimal`, unaccounted funds, verify path. |
 | Orders / certificates | Built | Role-guarded orders, KSh 100,000 cap, good-standing certificates. |
 | Audit / mock sync | Built | Hash-chained audit; `/sync` outbox is manual. |
-| Screening / jurisdiction | Partial | Flag exists, no decision record; generic `/guards` is unsafe. |
+| Screening / jurisdiction | Built | Structured decision record with named human guard and role check; audit + mock outbox event on each decision; generic `/guards` rejects the jurisdiction flag. |
 | Notice + right of reply | Partial | 14-day deadline, no advocate response / proof of service / extension. |
 | Investigation findings | Missing | No findings note or no-case path. |
 | ADR terms / breach | Partial | States exist, no terms / mediator / breach record. |
