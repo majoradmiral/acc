@@ -28,6 +28,7 @@ from app.services import (
     orders,
     reference,
     right_of_reply,
+    sanctions,
 )
 from app.services.errors import ServiceError
 
@@ -167,6 +168,18 @@ class ChargeSheetDraftRequest(BaseModel):
 
 
 class FileChargesRequest(BaseModel):
+    actor_id: str
+    actor_role: Role
+
+
+class SanctionRequest(BaseModel):
+    kind: str
+    summary: str
+    amount: Decimal | None = None
+    duration_days: int | None = None
+    imposed_by: str
+    imposed_at: datetime
+    ruling_reference: str
     actor_id: str
     actor_role: Role
 
@@ -627,3 +640,44 @@ def file_complaint_charge_sheet(
     conn: sqlite3.Connection = Depends(get_db),
 ) -> dict:
     return file_charge_sheet(case_id, body, conn)
+
+
+# --- Sanctions and disposal --------------------------------------------------
+
+@app.post("/cases/{case_id}/sanctions")
+@_translate_errors
+def record_sanction(
+    case_id: str,
+    body: SanctionRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return sanctions.record_sanction(conn, case_id, **body.model_dump())
+
+
+@app.get("/cases/{case_id}/sanctions")
+@_translate_errors
+def list_sanctions(
+    case_id: str,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return sanctions.list_sanctions(conn, case_id)
+
+
+# Week 1-style aliases retained for complaint-centric clients.
+@app.post("/complaints/{case_id}/sanctions")
+@_translate_errors
+def record_complaint_sanction(
+    case_id: str,
+    body: SanctionRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return record_sanction(case_id, body, conn)
+
+
+@app.get("/complaints/{case_id}/sanctions")
+@_translate_errors
+def list_complaint_sanctions(
+    case_id: str,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return list_sanctions(case_id, conn)

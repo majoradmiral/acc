@@ -5,6 +5,8 @@ must confirm periods, labels and official names before real cases.
 """
 from __future__ import annotations
 
+from decimal import Decimal
+
 # TO CONFIRM with ACC registry / state counsel.
 NOTICE_RESPONSE_DAYS = 14
 
@@ -27,3 +29,14 @@ CHARGE_PROVISIONS: dict[str, str] = {
     "FILE_RELEASE": "Refusal to release a client file (Advocates Act — section to confirm)",
     "PROFESSIONAL_MISCONDUCT": "Other professional misconduct (Advocates Act — section to confirm)",
 }
+
+# TO CONFIRM — sanction wording and limits with state counsel.
+SANCTION_TYPES: dict[str, str] = {
+    "REPRIMAND": "Reprimand (official wording to confirm)",
+    "FINE": "Fine (official wording to confirm)",
+    "SUSPENSION": "Suspension from practice (official wording to confirm)",
+    "REMOVAL": "Removal from the roll (official wording to confirm)",
+    "COSTS": "Payment of costs (official wording to confirm)",
+}
+SANCTION_AMOUNT_LIMIT = Decimal("100000")  # TO CONFIRM — maximum monetary sanction
+SANCTION_MAX_SUSPENSION_DAYS = 365  # TO CONFIRM — maximum suspension period

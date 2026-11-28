@@ -61,7 +61,7 @@ adapters or pipeline.
 | ADR terms / breach | Partial | States exist, no terms / mediator / breach record. |
 | Charges / charge sheet | Built | Evidence-linked count drafts with config provision wording, named human guards for filing, audit + outbox events; generic `/transitions` requires a draft. |
 | ADT hearing detail | Partial | Plea/ruling states, no hearing date / exhibits / ruling upload. |
-| Sanction / disposal | Missing | No structured sanction record. |
+| Sanction / disposal | Built | Structured tribunal sanction record with ruling guard, role check, config wording/limits and audit + outbox; appeal window requires a recorded sanction. |
 | Enforcement / recovery | Missing | No satisfaction / recovery / contempt referral. |
 | 14-day appeal | Partial | Appeal window state, no appeal filed / stay / outcome. |
 
