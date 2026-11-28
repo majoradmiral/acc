@@ -1,12 +1,9 @@
 """Intake, guidance, direct-order and good-standing API checks."""
 from decimal import Decimal
-import importlib
 
 import pytest
-from fastapi.testclient import TestClient
 
-from app import api
-from app.complaints import (
+from app.domain.complaints import (
     COMPENSATION_LIMIT,
     Complaint,
     ComplaintValidationError,
@@ -16,15 +13,7 @@ from app.complaints import (
     OrderType,
     utc_now,
 )
-from app.state_machine import Role
-
-
-@pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("ACC_DATABASE", str(tmp_path / "acc-test.db"))
-    module = importlib.reload(api)
-    with TestClient(module.app) as test_client:
-        yield test_client
+from app.domain.state_machine import Role
 
 
 def sample_complaint() -> Complaint:

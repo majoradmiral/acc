@@ -1,0 +1,160 @@
+"""Versioned SQLite schema migrations.
+
+Migrations are applied through ``PRAGMA user_version`` so an existing database
+is upgraded in place instead of being silently left behind by
+``CREATE TABLE IF NOT EXISTS``. Append new migrations; never edit old ones.
+"""
+from __future__ import annotations
+
+import sqlite3
+
+from app.control_plane.db import SCHEMA_CP
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS cases (
+    id TEXT PRIMARY KEY,
+    state TEXT NOT NULL,
+    flags_json TEXT NOT NULL,
+    audit_json TEXT NOT NULL,
+    deadlines_json TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS evidence (
+    id TEXT PRIMARY KEY,
+    case_id TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    uploaded_at TEXT NOT NULL,
+    uploaded_by TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS ledger_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL,
+    tx_date TEXT NOT NULL,
+    amount TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    description TEXT NOT NULL,
+    source_evidence_id TEXT NOT NULL,
+    source_page INTEGER,
+    ocr_confidence REAL,
+    human_verified INTEGER NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS integration_outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL,
+    adapter TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    emitted INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS ocr_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL,
+    evidence_id TEXT NOT NULL,
+    engine TEXT NOT NULL,
+    status TEXT NOT NULL,
+    full_text TEXT,
+    masked_text TEXT,
+    average_confidence REAL,
+    below_threshold INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS complaints (
+    case_id TEXT PRIMARY KEY,
+    complainant_name TEXT NOT NULL,
+    complainant_email TEXT NOT NULL,
+    complainant_phone TEXT NOT NULL,
+    respondent_advocate TEXT NOT NULL,
+    respondent_firm TEXT NOT NULL,
+    grounds_json TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    remedy_requested TEXT NOT NULL,
+    requested_amount TEXT,
+    submitted_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS acc_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL,
+    order_type TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    issued_by TEXT NOT NULL,
+    amount TEXT,
+    issued_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS good_standing_certificates (
+    number TEXT PRIMARY KEY,
+    advocate_name TEXT NOT NULL,
+    roll_number TEXT NOT NULL,
+    issued_by TEXT NOT NULL,
+    issued_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    valid_until TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_evidence_case_id ON evidence(case_id);
+CREATE INDEX IF NOT EXISTS idx_ledger_case_id ON ledger_entries(case_id);
+CREATE INDEX IF NOT EXISTS idx_outbox_case_id ON integration_outbox(case_id);
+CREATE INDEX IF NOT EXISTS idx_outbox_emitted ON integration_outbox(emitted);
+CREATE INDEX IF NOT EXISTS idx_ocr_case_id ON ocr_jobs(case_id);
+CREATE INDEX IF NOT EXISTS idx_orders_case_id ON acc_orders(case_id);
+"""
+
+
+SCHEMA_RIGHT_OF_REPLY = """
+CREATE TABLE IF NOT EXISTS right_of_reply_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    actor_kind TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    occurred_at TEXT NOT NULL,
+    due_at TEXT,
+    payload_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS right_of_reply_state (
+    case_id TEXT PRIMARY KEY,
+    served_at TEXT,
+    due_at TEXT,
+    status TEXT NOT NULL,
+    extension_count INTEGER NOT NULL DEFAULT 0,
+    reply_json TEXT,
+    reviewed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ror_events_case_id
+    ON right_of_reply_events(case_id);
+"""
+
+
+MIGRATIONS: tuple[str, ...] = (SCHEMA, SCHEMA_CP, SCHEMA_RIGHT_OF_REPLY)
+
+SCHEMA_VERSION = len(MIGRATIONS)
+
+
+def migrate(connection: sqlite3.Connection) -> None:
+    """Apply all pending migrations, oldest first."""
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    for index, statement in enumerate(MIGRATIONS[version:], start=version):
+        connection.executescript(statement)
+        connection.execute(f"PRAGMA user_version = {index + 1}")

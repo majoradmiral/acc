@@ -2,9 +2,9 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 import pytest
 
-from app.evidence import ingest, verify
-from app.ledger import Direction, Entry, reconcile
-from app.state_machine import Case, Role, State, TransitionError
+from app.domain.evidence import ingest, verify
+from app.domain.ledger import Direction, Entry, reconcile
+from app.domain.state_machine import Case, Role, State, TransitionError
 
 
 def entries(confidence=None):

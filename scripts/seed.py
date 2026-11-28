@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.db import connect
-from app.seed import seed_benchmark_cases
+from app.services.seed import seed_benchmark_cases
 
 
 database = os.getenv("ACC_DATABASE", "acc.db")
@@ -17,5 +17,5 @@ if path.exists():
     path.unlink()
 
 connection = connect(database)
-case_ids = seed_benchmark_cases(connection)
+case_ids = seed_benchmark_cases(connection, reset=True)
 print(f"Seeded {len(case_ids)} cases in {database}: {', '.join(case_ids)}")

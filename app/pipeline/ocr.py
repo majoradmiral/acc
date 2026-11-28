@@ -3,7 +3,7 @@
 Tries pytesseract (system tesseract binary) when available, otherwise
 falls back to a deterministic demo engine so the workbench runs with
 no system ML dependencies. OCR confidence is compared against
-``app.ledger.OCR_CONFIDENCE_THRESHOLD`` (0.90): below-threshold pages
+``app.domain.ledger.OCR_CONFIDENCE_THRESHOLD`` (0.90): below-threshold pages
 are excluded from ledger figures and flagged for human review. All
 extracted text is PII-masked before it is stored or returned.
 """
@@ -13,8 +13,8 @@ import io
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.ledger import OCR_CONFIDENCE_THRESHOLD
-from app.pii import mask_pii
+from app.domain.ledger import OCR_CONFIDENCE_THRESHOLD
+from app.pipeline.pii import mask_pii
 
 # Synthetic demo documents keyed by filename stem. The demo engine
 # reproduces these deterministically; real scans use the tesseract path.

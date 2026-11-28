@@ -6,7 +6,7 @@ system-of-record actions each agent may invoke through the control plane.
 """
 from __future__ import annotations
 
-from app.state_machine import Role
+from app.domain.state_machine import Role
 
 # Shared tool contract (mirrors agents/README.md §2).
 # Each agent maps to the set of system-of-record tools it may invoke.
@@ -31,6 +31,10 @@ AGENT_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
             "GET /cases/{id}/orders",
         }
     ),
+    # DWA is a system/background agent: it reads case deadlines directly from
+    # the database via the service layer and writes drafts to Plane C. It does
+    # not invoke system-of-record API tools, so its allowlist is empty.
+    "DWA": frozenset(),
 }
 
 # Tools that require explicit human confirmation before any agent may invoke.

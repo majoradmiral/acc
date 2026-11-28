@@ -1,13 +1,14 @@
 # Agent charters — ready space
 
-This folder is the home for the two user-facing agents. Neither agent is a
-statutory decision-maker. Both read the system of record through the FastAPI
-workbench and write drafts/telemetry only to the governance control plane.
+This folder is the home for the workbench agents. None is a statutory
+decision-maker. CHA and ORA are user-facing; DWA is a system/background agent.
+All write drafts/telemetry only to the governance control plane.
 
 | Agent | File | User | Main job | Never does |
 |---|---|---|---|---|
 | Citizen Help Agent (CHA) | `citizen-help-agent.md` | Complainant / public | Guides Help Form, grounds, evidence and status, step by step | Files without explicit confirmation; gives legal advice; promises outcomes; contacts the advocate |
 | Officer Research Agent (ORA) | `officer-research-agent.md` | ACC officer | Finds and summarises case files; drafts notices/orders/checklists | Issues orders, charges or rulings; exposes other officers' assignments; answers without citations |
+| Deadline Watch Agent (DWA) | `deadline-watch-agent.md` | System (background) | Scans all cases for overdue / due-soon deadlines; writes advisory drafts | Transitions case state; issues orders; contacts advocates or complainants |
 
 ## Shared tool contract (proposed)
 
@@ -22,6 +23,7 @@ workbench and write drafts/telemetry only to the governance control plane.
 | `POST /complaints/intake` | only after human confirm | no | The confirmed payload is user-reviewed, not agent-autonomous. |
 | `POST /cases/{id}/transitions` | no | no | Statutory actions remain human-only. |
 | `POST /cases/{id}/orders` | no | no | ORA produces a draft order; officer submits it. |
+| System-of-record tools | n/a | n/a | DWA reads deadlines via the service layer (DB) and writes drafts to Plane C; no API-tool invocations. |
 
 ## Standard answer envelope
 
@@ -29,7 +31,7 @@ Every agent response should carry:
 
 ```json
 {
-  "agent": "CHA" | "ORA",
+  "agent": "CHA" | "ORA" | "DWA",
   "version": "prompt-version/model-id",
   "answer": "...plain language...",
   "citations": [{"source": "case_id/evidence_id/audit_seq/rule_card", "locator": "..."}],

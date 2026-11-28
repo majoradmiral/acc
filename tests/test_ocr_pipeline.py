@@ -1,10 +1,5 @@
-from importlib import reload
-
-from fastapi.testclient import TestClient
-
-import app.api
-from app.ocr_pipeline import OCRPipeline
-from app.pii import mask_pii
+from app.pipeline.ocr import OCRPipeline
+from app.pipeline.pii import mask_pii
 
 
 def test_masks_email_phone_id_and_name():
@@ -67,55 +62,44 @@ def test_ocr_demo_unknown_document_placeholder():
 
 
 def test_ocr_below_threshold_matches_ledger_threshold():
-    from app.ledger import OCR_CONFIDENCE_THRESHOLD
+    from app.domain.ledger import OCR_CONFIDENCE_THRESHOLD
     result = OCRPipeline().run(b"fake bytes", "blurry_receipt.jpg")
     assert result.below_threshold == (
         result.average_confidence < OCR_CONFIDENCE_THRESHOLD
     )
 
 
-def _seeded_client(tmp_path, monkeypatch):
-    monkeypatch.setenv("ACC_DATABASE", str(tmp_path / "test.db"))
-    module = reload(app.api)
-    client = TestClient(module.app)
-    return client, module
+def test_upload_runs_ocr_and_stores_masked_text(client):
+    assert client.post("/cases", params={"case_id": "C-OCR"}).status_code == 200
+    response = client.post(
+        "/cases/C-OCR/evidence",
+        params={"evidence_id": "EV-OCR", "uploaded_by": "demo-officer"},
+        files={"file": ("statement.pdf", b"fake bytes", "application/pdf")},
+    )
+    assert response.status_code == 200, response.text
+    jobs = client.get("/cases/C-OCR/ocr").json()
+    assert len(jobs) == 1
+    job = jobs[0]
+    assert job["status"] == "done"
+    assert job["engine"] == "demo"
+    assert job["average_confidence"] == 0.98
+    assert not job["below_threshold"]
+    assert job["masked_text"] is not None
+    assert "[PHONE_REDACTED]" in job["masked_text"]
+    assert "[ID_REDACTED]" in job["masked_text"]
+    assert "+254 700 123 456" not in job["masked_text"]
 
 
-def test_upload_runs_ocr_and_stores_masked_text(tmp_path, monkeypatch):
-    client, _ = _seeded_client(tmp_path, monkeypatch)
-    with client:
-        assert client.post("/cases", params={"case_id": "C-OCR"}).status_code == 200
-        response = client.post(
-            "/cases/C-OCR/evidence",
-            params={"evidence_id": "EV-OCR", "uploaded_by": "demo-officer"},
-            files={"file": ("statement.pdf", b"fake bytes", "application/pdf")},
-        )
-        assert response.status_code == 200, response.text
-        jobs = client.get("/cases/C-OCR/ocr").json()
-        assert len(jobs) == 1
-        job = jobs[0]
-        assert job["status"] == "done"
-        assert job["engine"] == "demo"
-        assert job["average_confidence"] == 0.98
-        assert not job["below_threshold"]
-        assert job["masked_text"] is not None
-        assert "[PHONE_REDACTED]" in job["masked_text"]
-        assert "[ID_REDACTED]" in job["masked_text"]
-        assert "+254 700 123 456" not in job["masked_text"]
-
-
-def test_run_ocr_endpoint_marks_blurry_evidence(tmp_path, monkeypatch):
-    client, _ = _seeded_client(tmp_path, monkeypatch)
-    with client:
-        assert client.post("/cases", params={"case_id": "C-OCR2"}).status_code == 200
-        client.post(
-            "/cases/C-OCR2/evidence",
-            params={"evidence_id": "EV-BLURRY", "uploaded_by": "demo-officer"},
-            files={"file": ("blurry_receipt.jpg", b"fake bytes", "image/jpeg")},
-        )
-        response = client.post("/cases/C-OCR2/evidence/EV-BLURRY/ocr")
-        assert response.status_code == 200, response.text
-        body = response.json()
-        assert body["below_threshold"]
-        assert body["average_confidence"] == 0.55
-        assert body["masked_text"] is not None
+def test_run_ocr_endpoint_marks_blurry_evidence(client):
+    assert client.post("/cases", params={"case_id": "C-OCR2"}).status_code == 200
+    client.post(
+        "/cases/C-OCR2/evidence",
+        params={"evidence_id": "EV-BLURRY", "uploaded_by": "demo-officer"},
+        files={"file": ("blurry_receipt.jpg", b"fake bytes", "image/jpeg")},
+    )
+    response = client.post("/cases/C-OCR2/evidence/EV-BLURRY/ocr")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["below_threshold"]
+    assert body["average_confidence"] == 0.55
+    assert body["masked_text"] is not None

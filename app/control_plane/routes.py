@@ -6,6 +6,8 @@ and suspension switches. They never mutate the system of record.
 """
 from __future__ import annotations
 
+import os
+
 from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import BaseModel
 from uuid import uuid4
@@ -16,11 +18,10 @@ from app.db import connect
 
 router = APIRouter(prefix="/control-plane", tags=["control-plane"])
 
-DATABASE = "acc.db"
-
 
 def _conn():
-    return connect(DATABASE)
+    """Use the configured database (same setting as the main API)."""
+    return connect(os.getenv("ACC_DATABASE", "acc.db"))
 
 
 # --------------------------------------------------------------------------- #

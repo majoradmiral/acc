@@ -94,7 +94,6 @@ CREATE TABLE IF NOT EXISTS cp_suspension (
 def init_control_plane(connection: sqlite3.Connection) -> None:
     """Create control-plane tables if they do not exist."""
     connection.executescript(SCHEMA_CP)
-    connection.commit()
 
 
 def now_iso() -> str:
@@ -133,7 +132,6 @@ def save_charter(
             escalation_path, now_iso(), now_iso(),
         ),
     )
-    connection.commit()
 
 
 def list_charters(connection: sqlite3.Connection) -> list[dict]:
@@ -182,7 +180,6 @@ def save_prompt_version(
             eval_score, eval_report_link, rollback_target, now_iso(),
         ),
     )
-    connection.commit()
 
 
 def list_prompt_versions(connection: sqlite3.Connection) -> list[dict]:
@@ -211,7 +208,6 @@ def approve_prompt_version(
            WHERE agent = ? AND version = ?""",
         (approved_by, now_iso(), agent, version),
     )
-    connection.commit()
     return cursor.rowcount > 0
 
 
@@ -222,7 +218,6 @@ def suspend_prompt_version(
         "UPDATE cp_prompt_registry SET suspended = ? WHERE agent = ? AND version = ?",
         (int(suspended), agent, version),
     )
-    connection.commit()
     return cursor.rowcount > 0
 
 
@@ -256,7 +251,6 @@ def log_interaction(
             json.dumps(safety_flags), model_latency_ms, cost_cents, now_iso(),
         ),
     )
-    connection.commit()
     return int(cursor.lastrowid)
 
 
@@ -296,7 +290,6 @@ def save_draft(
             pointer_type, draft_kind, content, now_iso(), now_iso(), actor_id,
         ),
     )
-    connection.commit()
 
 
 def list_drafts(connection: sqlite3.Connection) -> list[dict]:
@@ -322,7 +315,6 @@ def update_draft_status(
            WHERE id = ?""",
         (status, now_iso(), draft_id),
     )
-    connection.commit()
     return cursor.rowcount > 0
 
 
@@ -367,7 +359,6 @@ def set_suspension(
                 agent, agent_version,
             ),
         )
-    connection.commit()
 
 
 def get_suspension(

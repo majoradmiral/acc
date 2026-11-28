@@ -13,7 +13,7 @@ from decimal import Decimal
 from enum import Enum
 import re
 
-from app.state_machine import Role
+from app.domain.state_machine import Role
 
 COMPENSATION_LIMIT = Decimal("100000")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")

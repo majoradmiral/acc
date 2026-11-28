@@ -2,126 +2,60 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from app.complaints import (
+from app.domain.complaints import (
     Complaint,
     GoodStandingCertificate,
     Ground,
     Order,
     OrderType,
 )
-from app.ledger import Direction, Entry
-from app.state_machine import Case, Role, State
-
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS cases (
-    id TEXT PRIMARY KEY,
-    state TEXT NOT NULL,
-    flags_json TEXT NOT NULL,
-    audit_json TEXT NOT NULL,
-    deadlines_json TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS evidence (
-    id TEXT PRIMARY KEY,
-    case_id TEXT NOT NULL,
-    filename TEXT NOT NULL,
-    sha256 TEXT NOT NULL,
-    size INTEGER NOT NULL,
-    uploaded_at TEXT NOT NULL,
-    uploaded_by TEXT NOT NULL,
-    FOREIGN KEY(case_id) REFERENCES cases(id)
-);
-
-CREATE TABLE IF NOT EXISTS ledger_entries (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    case_id TEXT NOT NULL,
-    tx_date TEXT NOT NULL,
-    amount TEXT NOT NULL,
-    direction TEXT NOT NULL,
-    description TEXT NOT NULL,
-    source_evidence_id TEXT NOT NULL,
-    source_page INTEGER,
-    ocr_confidence REAL,
-    human_verified INTEGER NOT NULL,
-    FOREIGN KEY(case_id) REFERENCES cases(id)
-);
-
-CREATE TABLE IF NOT EXISTS integration_outbox (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    case_id TEXT NOT NULL,
-    adapter TEXT NOT NULL,
-    event_type TEXT NOT NULL,
-    payload_json TEXT NOT NULL,
-    emitted INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL,
-    FOREIGN KEY(case_id) REFERENCES cases(id)
-);
-
-CREATE TABLE IF NOT EXISTS ocr_jobs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    case_id TEXT NOT NULL,
-    evidence_id TEXT NOT NULL,
-    engine TEXT NOT NULL,
-    status TEXT NOT NULL,
-    full_text TEXT,
-    masked_text TEXT,
-    average_confidence REAL,
-    below_threshold INTEGER NOT NULL,
-    created_at TEXT NOT NULL,
-    FOREIGN KEY(case_id) REFERENCES cases(id)
-);
-
-CREATE TABLE IF NOT EXISTS complaints (
-    case_id TEXT PRIMARY KEY,
-    complainant_name TEXT NOT NULL,
-    complainant_email TEXT NOT NULL,
-    complainant_phone TEXT NOT NULL,
-    respondent_advocate TEXT NOT NULL,
-    respondent_firm TEXT NOT NULL,
-    grounds_json TEXT NOT NULL,
-    summary TEXT NOT NULL,
-    remedy_requested TEXT NOT NULL,
-    requested_amount TEXT,
-    submitted_at TEXT NOT NULL,
-    FOREIGN KEY(case_id) REFERENCES cases(id)
-);
-
-CREATE TABLE IF NOT EXISTS acc_orders (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    case_id TEXT NOT NULL,
-    order_type TEXT NOT NULL,
-    rationale TEXT NOT NULL,
-    issued_by TEXT NOT NULL,
-    amount TEXT,
-    issued_at TEXT NOT NULL,
-    FOREIGN KEY(case_id) REFERENCES cases(id)
-);
-
-CREATE TABLE IF NOT EXISTS good_standing_certificates (
-    number TEXT PRIMARY KEY,
-    advocate_name TEXT NOT NULL,
-    roll_number TEXT NOT NULL,
-    issued_by TEXT NOT NULL,
-    issued_at TEXT NOT NULL,
-    status TEXT NOT NULL,
-    valid_until TEXT
-);
-"""
+from app.domain.ledger import Direction, Entry
+from app.db.migrations import migrate
+from app.domain.state_machine import Case, Role, State
 
 
 def connect(database: str = "acc.db") -> sqlite3.Connection:
+    """Open an independently owned connection with integrity and concurrency pragmas."""
     Path(database).parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(database, check_same_thread=False)
+    connection = sqlite3.connect(database, isolation_level=None)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
-    connection.executescript(SCHEMA)
+    connection.execute("PRAGMA journal_mode = WAL")
+    connection.execute("PRAGMA busy_timeout = 5000")
+    migrate(connection)
     return connection
+
+
+def get_db() -> Iterator[sqlite3.Connection]:
+    """FastAPI dependency yielding a connection owned by exactly one request."""
+    connection = connect(os.getenv("ACC_DATABASE", "acc.db"))
+    try:
+        yield connection
+    finally:
+        connection.close()
+
+
+@contextmanager
+def transaction(connection: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """Serialize a read-modify-write unit behind an immediate (write) lock."""
+    if connection.in_transaction:
+        raise RuntimeError("nested transactions are not supported")
+    connection.execute("BEGIN IMMEDIATE")
+    try:
+        yield connection
+    except BaseException:
+        connection.execute("ROLLBACK")
+        raise
+    else:
+        connection.execute("COMMIT")
 
 
 def save_case(connection: sqlite3.Connection, case: Case) -> None:
@@ -137,7 +71,6 @@ def save_case(connection: sqlite3.Connection, case: Case) -> None:
         (case.id, case.state.value, json.dumps(sorted(case.flags)),
          json.dumps(case.audit), json.dumps(deadlines)),
     )
-    connection.commit()
 
 
 def load_case(connection: sqlite3.Connection, case_id: str) -> Case | None:
@@ -167,7 +100,6 @@ def add_ledger_entry(connection: sqlite3.Connection, case_id: str, entry: Entry)
          entry.direction.value, entry.description, entry.source_evidence_id,
          entry.source_page, entry.ocr_confidence, int(entry.human_verified)),
     )
-    connection.commit()
 
 
 def ledger_entries(connection: sqlite3.Connection, case_id: str) -> list[Entry]:
@@ -201,7 +133,6 @@ def verify_ledger_entry(
            WHERE case_id = ? AND source_evidence_id = ?""",
         (int(human_verified), case_id, source_evidence_id),
     )
-    connection.commit()
     return cursor.rowcount > 0
 
 
@@ -219,7 +150,6 @@ def enqueue_outbox(
         (case_id, adapter, event_type, json.dumps(payload),
          datetime.now().isoformat()),
     )
-    connection.commit()
     return int(cursor.lastrowid)
 
 
@@ -243,7 +173,6 @@ def save_ocr_job(
          average_confidence, int(below_threshold),
          datetime.now().isoformat()),
     )
-    connection.commit()
     return int(cursor.lastrowid)
 
 
@@ -293,7 +222,6 @@ def save_complaint(connection: sqlite3.Connection, complaint: Complaint) -> None
             complaint.submitted_at,
         ),
     )
-    connection.commit()
 
 
 def load_complaint(connection: sqlite3.Connection, case_id: str) -> Complaint | None:
@@ -352,7 +280,6 @@ def add_order(connection: sqlite3.Connection, order: Order) -> int:
             order.issued_at,
         ),
     )
-    connection.commit()
     return int(cursor.lastrowid)
 
 
@@ -380,7 +307,6 @@ def save_certificate(
             certificate.valid_until,
         ),
     )
-    connection.commit()
 
 
 def certificate_by_number(

@@ -57,6 +57,17 @@ docker compose up
 
 API: `http://127.0.0.1:8000/docs`  Web: `http://127.0.0.1:5173`
 
+## Seed
+
+Benchmark data is seeded explicitly, not on application startup. Restarting the API
+or editing files with `--reload` will not reset existing cases. To rebuild the demo
+database from scratch:
+
+```powershell
+python scripts/seed.py
+npm run seed
+```
+
 ## Test
 
 ```powershell
