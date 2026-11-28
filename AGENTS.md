@@ -56,7 +56,7 @@ adapters or pipeline.
 | Orders / certificates | Built | Role-guarded orders, KSh 100,000 cap, good-standing certificates. |
 | Audit / mock sync | Built | Hash-chained audit; `/sync` outbox is manual. |
 | Screening / jurisdiction | Built | Structured decision record with named human guard and role check; audit + mock outbox event on each decision; generic `/guards` rejects the jurisdiction flag. |
-| Notice + right of reply | Partial | 14-day deadline, no advocate response / proof of service / extension. |
+| Notice + right of reply | Built | 14-day response deadline, proof of service, advocate reply, approved extensions and human-reviewed reply; investigation requires a reviewed reply. |
 | Investigation findings | Missing | No findings note or no-case path. |
 | ADR terms / breach | Partial | States exist, no terms / mediator / breach record. |
 | Charges / charge sheet | Partial | `file_charges` state exists, no charge-sheet draft artifact. |
