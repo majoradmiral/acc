@@ -5,7 +5,9 @@ import sqlite3
 
 from app.db import all_cases, load_case, save_case, transaction
 from app.db import right_of_reply as reply_db
+from app.db import charge_sheet as charge_db
 from app.domain.audit import append_audit_event
+from app.domain.charge_sheet import ChargeSheetStatus
 from app.domain.guards import GuardError, validate_guard
 from app.domain.jurisdiction import JURISDICTION_CONFIRMED
 from app.domain.right_of_reply import ReplyStatus
@@ -88,6 +90,12 @@ def apply_transition(
             if (reply_state is not None
                     and reply_state["status"] != ReplyStatus.REVIEWED.value):
                 raise ServiceError(409, "advocate reply review required before investigation")
+        if action == "file_charges":
+            draft = charge_db.load_draft(connection, case_id)
+            if draft is None or draft["status"] != ChargeSheetStatus.DRAFT.value:
+                raise ServiceError(
+                    409, "a charge-sheet draft is required before filing charges"
+                )
         try:
             state = case.apply(action, actor_id, actor_role)
         except TransitionError as exc:

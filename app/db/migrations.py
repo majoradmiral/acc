@@ -169,8 +169,25 @@ CREATE INDEX IF NOT EXISTS idx_jurisdiction_case_id
 """
 
 
+SCHEMA_CHARGE_SHEET = """
+CREATE TABLE IF NOT EXISTS charge_sheet_drafts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL,
+    counts_json TEXT NOT NULL,
+    prepared_by TEXT NOT NULL,
+    prepared_at TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+"""
+
+
 MIGRATIONS: tuple[str, ...] = (
-    SCHEMA, SCHEMA_CP, SCHEMA_RIGHT_OF_REPLY, SCHEMA_JURISDICTION
+    SCHEMA, SCHEMA_CP, SCHEMA_RIGHT_OF_REPLY, SCHEMA_JURISDICTION,
+    SCHEMA_CHARGE_SHEET,
 )
 
 SCHEMA_VERSION = len(MIGRATIONS)

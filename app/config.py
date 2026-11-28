@@ -18,3 +18,12 @@ JURISDICTION_CHECKS: tuple[str, ...] = (
     "complaint_against_advocate",
     "ground_within_ACC_mandate",
 )
+
+# TO CONFIRM — charge provisions and official wording with state counsel.
+# Codes are stable demo identifiers; the exact statutory sections are pending.
+CHARGE_PROVISIONS: dict[str, str] = {
+    "CLIENT_FUNDS": "Failure to account for client funds (Advocates Act — section to confirm)",
+    "UNREASONABLE_FEES": "Unreasonable or unitemized fees (Advocates Act — section to confirm)",
+    "FILE_RELEASE": "Refusal to release a client file (Advocates Act — section to confirm)",
+    "PROFESSIONAL_MISCONDUCT": "Other professional misconduct (Advocates Act — section to confirm)",
+}

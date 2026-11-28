@@ -59,7 +59,7 @@ adapters or pipeline.
 | Notice + right of reply | Built | 14-day response deadline, proof of service, advocate reply, approved extensions and human-reviewed reply; investigation requires a reviewed reply. |
 | Investigation findings | Missing | No findings note or no-case path. |
 | ADR terms / breach | Partial | States exist, no terms / mediator / breach record. |
-| Charges / charge sheet | Partial | `file_charges` state exists, no charge-sheet draft artifact. |
+| Charges / charge sheet | Built | Evidence-linked count drafts with config provision wording, named human guards for filing, audit + outbox events; generic `/transitions` requires a draft. |
 | ADT hearing detail | Partial | Plea/ruling states, no hearing date / exhibits / ruling upload. |
 | Sanction / disposal | Missing | No structured sanction record. |
 | Enforcement / recovery | Missing | No satisfaction / recovery / contempt referral. |

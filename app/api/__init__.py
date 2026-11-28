@@ -19,6 +19,7 @@ from app.domain.state_machine import Role
 from app.services import (
     cases,
     certificates,
+    charge_sheet,
     complaints,
     evidence,
     integration,
@@ -146,6 +147,26 @@ class JurisdictionDecisionRequest(BaseModel):
     checked_at: datetime
     checks: list[str]
     referral_body: str | None = None
+    actor_id: str
+    actor_role: Role
+
+
+class ChargeCountRequest(BaseModel):
+    provision: str
+    particulars: str
+    evidence_refs: list[str]
+
+
+class ChargeSheetDraftRequest(BaseModel):
+    counts: list[ChargeCountRequest]
+    prepared_by: str
+    prepared_at: datetime
+    notes: str | None = None
+    actor_id: str
+    actor_role: Role
+
+
+class FileChargesRequest(BaseModel):
     actor_id: str
     actor_role: Role
 
@@ -545,3 +566,64 @@ def get_complaint_jurisdiction_status(
     conn: sqlite3.Connection = Depends(get_db),
 ) -> dict:
     return get_jurisdiction_status(case_id, conn)
+
+
+# --- Charge-sheet draft ------------------------------------------------------
+
+@app.post("/cases/{case_id}/charge-sheet/draft")
+@_translate_errors
+def create_charge_sheet_draft(
+    case_id: str,
+    body: ChargeSheetDraftRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return charge_sheet.create_draft(conn, case_id, **body.model_dump())
+
+
+@app.get("/cases/{case_id}/charge-sheet")
+@_translate_errors
+def get_charge_sheet_draft(
+    case_id: str,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return charge_sheet.get_draft(conn, case_id)
+
+
+@app.post("/cases/{case_id}/charge-sheet/file")
+@_translate_errors
+def file_charge_sheet(
+    case_id: str,
+    body: FileChargesRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return charge_sheet.file_charges(conn, case_id, **body.model_dump())
+
+
+# Week 1-style aliases retained for complaint-centric clients.
+@app.post("/complaints/{case_id}/charge-sheet/draft")
+@_translate_errors
+def create_complaint_charge_sheet_draft(
+    case_id: str,
+    body: ChargeSheetDraftRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return create_charge_sheet_draft(case_id, body, conn)
+
+
+@app.get("/complaints/{case_id}/charge-sheet")
+@_translate_errors
+def get_complaint_charge_sheet_draft(
+    case_id: str,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return get_charge_sheet_draft(case_id, conn)
+
+
+@app.post("/complaints/{case_id}/charge-sheet/file")
+@_translate_errors
+def file_complaint_charge_sheet(
+    case_id: str,
+    body: FileChargesRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return file_charge_sheet(case_id, body, conn)
