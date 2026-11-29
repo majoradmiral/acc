@@ -88,6 +88,8 @@ def test_upload_runs_ocr_and_stores_masked_text(client):
     assert "[PHONE_REDACTED]" in job["masked_text"]
     assert "[ID_REDACTED]" in job["masked_text"]
     assert "+254 700 123 456" not in job["masked_text"]
+    # Raw OCR text may contain PII; do not persist it in the DB.
+    assert job["full_text"] is None
 
 
 def test_run_ocr_endpoint_marks_blurry_evidence(client):

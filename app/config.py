@@ -40,3 +40,36 @@ SANCTION_TYPES: dict[str, str] = {
 }
 SANCTION_AMOUNT_LIMIT = Decimal("100000")  # TO CONFIRM — maximum monetary sanction
 SANCTION_MAX_SUSPENSION_DAYS = 365  # TO CONFIRM — maximum suspension period
+
+# TO CONFIRM — enforcement action wording with state counsel.
+ENFORCEMENT_ACTIONS: dict[str, str] = {
+    "DEMAND": "Demand for payment (official wording to confirm)",
+    "GARNISHMENT": "Garnishment order (official wording to confirm)",
+    "EXECUTION": "Execution against assets (official wording to confirm)",
+    "CIVIL_SUIT": "Recovery by civil suit (official wording to confirm)",
+    "VOLUNTARY": "Voluntary payment (official wording to confirm)",
+}
+
+# TO CONFIRM — appeal period and official wording with state counsel.
+# The case deadline itself is derived by the frozen state machine.
+APPEAL_PERIOD_DAYS = 14
+APPEAL_ACTOR_KINDS: tuple[str, ...] = ("ADVOCATE", "COMPLAINANT")
+APPEAL_OUTCOMES: dict[str, str] = {
+    "UPHELD": "Appeal upheld (official wording to confirm)",
+    "OVERTURNED": "Sanction overturned on appeal (official wording to confirm)",
+    "REMITTED": "Matter remitted to the Tribunal (official wording to confirm)",
+    "WITHDRAWN": "Appeal withdrawn (official wording to confirm)",
+    "DISMISSED": "Appeal dismissed (official wording to confirm)",
+}
+
+# TO CONFIRM — investigation finding wording and no-case grounds with state counsel.
+FINDING_OUTCOMES: dict[str, str] = {
+    "NO_CASE": "No case disclosed (official wording to confirm)",
+    "SUBSTANTIATED": "Complaint substantiated (official wording to confirm)",
+}
+NO_CASE_GROUNDS: tuple[str, ...] = (
+    "insufficient_evidence",
+    "outside_mandate",
+    "no_advocate_client_relationship",
+    "withdrawn_by_complainant",
+)

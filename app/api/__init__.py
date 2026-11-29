@@ -17,12 +17,15 @@ from app.domain.jurisdiction import JurisdictionOutcome
 from app.domain.ledger import Direction
 from app.domain.state_machine import Role
 from app.services import (
+    appeal,
     cases,
     certificates,
     charge_sheet,
     complaints,
+    enforcement,
     evidence,
     integration,
+    investigation,
     jurisdiction,
     ledger,
     orders,
@@ -180,6 +183,74 @@ class SanctionRequest(BaseModel):
     imposed_by: str
     imposed_at: datetime
     ruling_reference: str
+    actor_id: str
+    actor_role: Role
+
+
+class RecoveryRequest(BaseModel):
+    action: str
+    amount_recovered: Decimal
+    recovered_at: datetime
+    reference: str
+    recorded_by: str
+    actor_id: str
+    actor_role: Role
+
+
+class ContemptReferralRequest(BaseModel):
+    grounds: str
+    referred_to: str
+    referred_at: datetime
+    approved_by: str
+    evidence_refs: list[str]
+    actor_id: str
+    actor_role: Role
+
+
+class AppealFilingRequest(BaseModel):
+    filed_by: str
+    filed_by_kind: str
+    filed_at: datetime
+    grounds: str
+    case_number: str
+    actor_id: str
+    actor_role: Role
+
+
+class AppealStayRequest(BaseModel):
+    approved_by: str
+    approved_at: datetime
+    conditions: str
+    order_reference: str
+    actor_id: str
+    actor_role: Role
+
+
+class AppealOutcomeRequest(BaseModel):
+    outcome: str
+    decided_by: str
+    decided_at: datetime
+    ruling_reference: str
+    summary: str
+    actor_id: str
+    actor_role: Role
+
+
+class InvestigationFindingsRequest(BaseModel):
+    outcome: str
+    summary: str
+    evidence_refs: list[str]
+    prepared_by: str
+    prepared_at: datetime
+    actor_id: str
+    actor_role: Role
+
+
+class NoCaseRequest(BaseModel):
+    rationale: str
+    grounds: list[str]
+    decided_by: str
+    decided_at: datetime
     actor_id: str
     actor_role: Role
 
@@ -389,6 +460,16 @@ def upload_evidence(
 @_translate_errors
 def list_evidence(case_id: str, conn: sqlite3.Connection = Depends(get_db)) -> list[dict]:
     return evidence.list_evidence(conn, case_id)
+
+
+@app.post("/cases/{case_id}/evidence/{evidence_id}/verify")
+@_translate_errors
+def verify_evidence(
+    case_id: str,
+    evidence_id: str,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return evidence.verify_evidence(conn, case_id, evidence_id)
 
 
 @app.post("/complaints/{case_id}/evidence")
@@ -681,3 +762,206 @@ def list_complaint_sanctions(
     conn: sqlite3.Connection = Depends(get_db),
 ) -> dict:
     return list_sanctions(case_id, conn)
+
+
+# --- Enforcement, recovery and contempt -------------------------------------
+
+@app.post("/cases/{case_id}/enforcement/recovery")
+@_translate_errors
+def record_recovery(
+    case_id: str,
+    body: RecoveryRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return enforcement.record_recovery(conn, case_id, **body.model_dump())
+
+
+@app.post("/cases/{case_id}/enforcement/contempt")
+@_translate_errors
+def record_contempt_referral(
+    case_id: str,
+    body: ContemptReferralRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return enforcement.record_contempt_referral(conn, case_id, **body.model_dump())
+
+
+@app.get("/cases/{case_id}/enforcement")
+@_translate_errors
+def get_enforcement_status(
+    case_id: str,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return enforcement.get_status(conn, case_id)
+
+
+# Week 1-style aliases retained for complaint-centric clients.
+@app.post("/complaints/{case_id}/enforcement/recovery")
+@_translate_errors
+def record_complaint_recovery(
+    case_id: str,
+    body: RecoveryRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return record_recovery(case_id, body, conn)
+
+
+@app.post("/complaints/{case_id}/enforcement/contempt")
+@_translate_errors
+def record_complaint_contempt_referral(
+    case_id: str,
+    body: ContemptReferralRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return record_contempt_referral(case_id, body, conn)
+
+
+@app.get("/complaints/{case_id}/enforcement")
+@_translate_errors
+def get_complaint_enforcement_status(
+    case_id: str,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return get_enforcement_status(case_id, conn)
+
+
+# --- 14-day appeal -----------------------------------------------------------
+
+@app.post("/cases/{case_id}/appeal/filing")
+@_translate_errors
+def record_appeal_filing(
+    case_id: str,
+    body: AppealFilingRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return appeal.record_filing(conn, case_id, **body.model_dump())
+
+
+@app.post("/cases/{case_id}/appeal/stay")
+@_translate_errors
+def record_appeal_stay(
+    case_id: str,
+    body: AppealStayRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return appeal.record_stay(conn, case_id, **body.model_dump())
+
+
+@app.post("/cases/{case_id}/appeal/outcome")
+@_translate_errors
+def record_appeal_outcome(
+    case_id: str,
+    body: AppealOutcomeRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return appeal.record_outcome(conn, case_id, **body.model_dump())
+
+
+@app.get("/cases/{case_id}/appeal")
+@_translate_errors
+def get_appeal_status(
+    case_id: str,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return appeal.get_status(conn, case_id)
+
+
+# Week 1-style aliases retained for complaint-centric clients.
+@app.post("/complaints/{case_id}/appeal/filing")
+@_translate_errors
+def record_complaint_appeal_filing(
+    case_id: str,
+    body: AppealFilingRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return record_appeal_filing(case_id, body, conn)
+
+
+@app.post("/complaints/{case_id}/appeal/stay")
+@_translate_errors
+def record_complaint_appeal_stay(
+    case_id: str,
+    body: AppealStayRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return record_appeal_stay(case_id, body, conn)
+
+
+@app.post("/complaints/{case_id}/appeal/outcome")
+@_translate_errors
+def record_complaint_appeal_outcome(
+    case_id: str,
+    body: AppealOutcomeRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return record_appeal_outcome(case_id, body, conn)
+
+
+@app.get("/complaints/{case_id}/appeal")
+@_translate_errors
+def get_complaint_appeal_status(
+    case_id: str,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return get_appeal_status(case_id, conn)
+
+
+# --- Investigation findings and no-case decision -----------------------------
+
+@app.post("/cases/{case_id}/investigation/findings")
+@_translate_errors
+def record_investigation_findings(
+    case_id: str,
+    body: InvestigationFindingsRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return investigation.record_findings(conn, case_id, **body.model_dump())
+
+
+@app.post("/cases/{case_id}/investigation/no-case")
+@_translate_errors
+def record_no_case_decision(
+    case_id: str,
+    body: NoCaseRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return investigation.record_no_case(conn, case_id, **body.model_dump())
+
+
+@app.get("/cases/{case_id}/investigation")
+@_translate_errors
+def get_investigation_status(
+    case_id: str,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return investigation.get_status(conn, case_id)
+
+
+# Week 1-style aliases retained for complaint-centric clients.
+@app.post("/complaints/{case_id}/investigation/findings")
+@_translate_errors
+def record_complaint_investigation_findings(
+    case_id: str,
+    body: InvestigationFindingsRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return record_investigation_findings(case_id, body, conn)
+
+
+@app.post("/complaints/{case_id}/investigation/no-case")
+@_translate_errors
+def record_complaint_no_case_decision(
+    case_id: str,
+    body: NoCaseRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return record_no_case_decision(case_id, body, conn)
+
+
+@app.get("/complaints/{case_id}/investigation")
+@_translate_errors
+def get_complaint_investigation_status(
+    case_id: str,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return get_investigation_status(case_id, conn)

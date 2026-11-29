@@ -30,6 +30,15 @@ GUARD_ROLES: dict[str, frozenset[Role]] = {
     "advocate_reply_reviewed_by_human": frozenset(
         {Role.INVESTIGATOR, Role.PROSECUTOR}
     ),
+    "contempt_referral_approved_by_human": frozenset(
+        {Role.ENFORCEMENT, Role.PROSECUTOR}
+    ),
+    "appeal_stay_approved_by_human": frozenset({Role.TRIBUNAL}),
+    "appeal_outcome_recorded_by_human": frozenset({Role.TRIBUNAL}),
+    "investigation_findings_approved_by_human": frozenset({Role.INVESTIGATOR}),
+    "no_case_decision_approved_by_human": frozenset(
+        {Role.INVESTIGATOR, Role.PROSECUTOR}
+    ),
 }
 
 

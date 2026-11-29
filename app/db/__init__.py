@@ -164,30 +164,39 @@ def save_ocr_job(
     average_confidence: float | None,
     below_threshold: bool,
 ) -> int:
+    # Raw OCR text may contain PII; persist only masked text.
+    _ = full_text
     cursor = connection.execute(
         """INSERT INTO ocr_jobs
            (case_id, evidence_id, engine, status, full_text, masked_text,
             average_confidence, below_threshold, created_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (case_id, evidence_id, engine, status, full_text, masked_text,
+        (case_id, evidence_id, engine, status, None, masked_text,
          average_confidence, int(below_threshold),
          datetime.now().isoformat()),
     )
     return int(cursor.lastrowid)
 
 
+def _scrub_ocr_job(row) -> dict:
+    job = dict(row)
+    # Defense in depth: never expose raw OCR text, even for legacy rows.
+    job["full_text"] = None
+    return job
+
+
 def get_ocr_job(connection: sqlite3.Connection, job_id: int) -> dict | None:
     row = connection.execute(
         "SELECT * FROM ocr_jobs WHERE id = ?", (job_id,)
     ).fetchone()
-    return dict(row) if row is not None else None
+    return _scrub_ocr_job(row) if row is not None else None
 
 
 def ocr_jobs_for_case(connection: sqlite3.Connection, case_id: str) -> list[dict]:
     rows = connection.execute(
         "SELECT * FROM ocr_jobs WHERE case_id = ? ORDER BY id", (case_id,)
     ).fetchall()
-    return [dict(row) for row in rows]
+    return [_scrub_ocr_job(row) for row in rows]
 
 
 def save_complaint(connection: sqlite3.Connection, complaint: Complaint) -> None:

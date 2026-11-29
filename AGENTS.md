@@ -57,13 +57,13 @@ adapters or pipeline.
 | Audit / mock sync | Built | Hash-chained audit; `/sync` outbox is manual. |
 | Screening / jurisdiction | Built | Structured decision record with named human guard and role check; audit + mock outbox event on each decision; generic `/guards` rejects the jurisdiction flag. |
 | Notice + right of reply | Built | 14-day response deadline, proof of service, advocate reply, approved extensions and human-reviewed reply; investigation requires a reviewed reply. |
-| Investigation findings | Missing | No findings note or no-case path. |
+| Investigation findings | Built | Structured findings record with named human guard + role check, no-case path requiring a no-case finding, config wording/grounds marked TO CONFIRM, audit + outbox events; recorded no-case blocks charge filing. |
 | ADR terms / breach | Partial | States exist, no terms / mediator / breach record. |
 | Charges / charge sheet | Built | Evidence-linked count drafts with config provision wording, named human guards for filing, audit + outbox events; generic `/transitions` requires a draft. |
 | ADT hearing detail | Partial | Plea/ruling states, no hearing date / exhibits / ruling upload. |
 | Sanction / disposal | Built | Structured tribunal sanction record with ruling guard, role check, config wording/limits and audit + outbox; appeal window requires a recorded sanction. |
-| Enforcement / recovery | Missing | No satisfaction / recovery / contempt referral. |
-| 14-day appeal | Partial | Appeal window state, no appeal filed / stay / outcome. |
+| Enforcement / recovery | Built | Recovery records with exact-Decimal satisfaction against sanctions, named human guard + role check for contempt referrals, audit + outbox events; generic `/transitions` requires an enforcement record before `close`. |
+| 14-day appeal | Built | Timely appeal filing against the case deadline, human-guarded stay and outcome records with role checks, config wording marked TO CONFIRM, audit + outbox events; `close` requires an outcome once an appeal is filed. |
 
 ## Rules for coding agents
 

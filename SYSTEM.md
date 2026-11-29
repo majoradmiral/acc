@@ -74,3 +74,34 @@ SQLite (`acc.db` by default) stores cases, complaint details, evidence metadata,
 ledger entries, OCR jobs, direct orders, good-standing certificates and mock
 integration outbox events. `app/seed.py` loads four benchmark cases
 (`C-GOLDEN`, `C-B`, `C-C`, `C-IHADR`) with complaint details for demonstration.
+
+## Deployment, hosting and data protection (to confirm)
+
+This repository is a local demonstration (`acc.db`, local `uploads/`, mock
+adapters). Before processing real complaint data, ACC needs an explicit,
+approved deployment and data-governance design.
+
+- **Hosting location.** The default for authoritative ACC case data and evidence
+  should be Kenyan/local, government-controlled hosting (institution-managed
+  on-premise infrastructure or approved government data-centre infrastructure),
+  so sensitive case data remains under clear Kenyan legal and operational
+  control. Any exception, including approved cloud services, cross-border
+  hosting, or vendor-managed infrastructure, should be explicitly justified,
+  approved, and documented before use (to confirm with OAG/AGT ICT, ACC
+  leadership, and the data protection officer).
+- **Kenya Data Protection Act, 2019.** Complaints, evidence, OCR text, ledger
+  records and audit logs may contain personal data and sensitive information.
+  Production handling should be confirmed against DPA duties: lawful basis and
+  purpose limitation, data minimization, accuracy, storage limitation,
+  integrity/confidentiality, accountability, data subject rights handling,
+  breach notification, and vendor/processor controls (to confirm with
+  counsel/DPO/ODPC guidance). Any cross-border storage, backup, support access,
+  or AI processing requires confirmed transfer safeguards under the Act and
+  ODPC guidance.
+- **Justice-sector digitisation context.** Justice-sector records have been
+  digitised through manual scanning and document-management workflows before
+  current LLM tooling. ACC deployment planning should account for existing
+  judicial/case-file infrastructure and interoperability needs, while avoiding
+  undocumented duplication of authoritative records. Operational infrastructure
+  details should be recorded only after confirmation that they are appropriate
+  for this repository.

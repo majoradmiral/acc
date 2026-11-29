@@ -1,10 +1,12 @@
 """Evidence ingestion, listing, and best-effort OCR/PII orchestration."""
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 import sqlite3
 
-from app.db import load_case, save_ocr_job, transaction
+from app.db import load_case, save_case, save_ocr_job, transaction
+from app.domain.audit import append_audit_event
 from app.domain.evidence import ingest
 from app.pipeline.ocr import OCRPipeline
 from app.services.errors import ServiceError
@@ -39,7 +41,7 @@ def upload_evidence(
         with transaction(connection):
             save_ocr_job(
                 connection, case_id, item.id, result.engine, "done",
-                result.full_text, result.masked_text, result.average_confidence,
+                None, result.masked_text, result.average_confidence,
                 result.below_threshold,
             )
     except Exception:  # noqa: BLE001 - OCR must not break evidence upload
@@ -76,7 +78,7 @@ def run_ocr(connection: sqlite3.Connection, case_id: str, evidence_id: str) -> d
         with transaction(connection):
             job_id = save_ocr_job(
                 connection, case_id, evidence_id, result.engine, "done",
-                result.full_text, result.masked_text, result.average_confidence,
+                None, result.masked_text, result.average_confidence,
                 result.below_threshold,
             )
         return {
@@ -108,3 +110,47 @@ def list_ocr_jobs(connection: sqlite3.Connection, case_id: str) -> list[dict]:
         "SELECT * FROM ocr_jobs WHERE case_id = ? ORDER BY id", (case_id,)
     ).fetchall()
     return [dict(row) for row in rows]
+
+
+def verify_evidence(
+    connection: sqlite3.Connection, case_id: str, evidence_id: str
+) -> dict:
+    """Recompute SHA-256 from stored bytes and compare to recorded hash."""
+    with transaction(connection):
+        case = load_case(connection, case_id)
+        if case is None:
+            raise ServiceError(404, "case not found")
+        row = connection.execute(
+            "SELECT id, sha256, filename FROM evidence WHERE case_id = ? AND id = ?",
+            (case_id, evidence_id),
+        ).fetchone()
+        if row is None:
+            raise ServiceError(404, "evidence not found")
+        evidence_path = Path("uploads") / case_id / row["sha256"]
+        if not evidence_path.exists():
+            actual_sha256 = None
+            verified = False
+        else:
+            actual_sha256 = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+            verified = actual_sha256 == row["sha256"]
+        append_audit_event(
+            case,
+            action="evidence_verified",
+            actor_id="system",
+            actor_role="SYSTEM",
+            details={
+                "evidence_id": row["id"],
+                "sha256": row["sha256"],
+                "actual_sha256": actual_sha256,
+                "verified": verified,
+            },
+        )
+        save_case(connection, case)
+    return {
+        "case_id": case_id,
+        "evidence_id": row["id"],
+        "filename": row["filename"],
+        "sha256": row["sha256"],
+        "actual_sha256": actual_sha256,
+        "verified": verified,
+    }

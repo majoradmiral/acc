@@ -205,9 +205,130 @@ CREATE INDEX IF NOT EXISTS idx_sanctions_case_id ON sanctions(case_id);
 """
 
 
+SCHEMA_ENFORCEMENT = """
+CREATE TABLE IF NOT EXISTS recovery_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    action_label TEXT NOT NULL,
+    amount_recovered TEXT NOT NULL,
+    recovered_at TEXT NOT NULL,
+    reference TEXT NOT NULL,
+    recorded_by TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS contempt_referrals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL,
+    grounds TEXT NOT NULL,
+    referred_to TEXT NOT NULL,
+    referred_at TEXT NOT NULL,
+    approved_by TEXT NOT NULL,
+    evidence_refs_json TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_recovery_case_id ON recovery_records(case_id);
+CREATE INDEX IF NOT EXISTS idx_contempt_case_id ON contempt_referrals(case_id);
+"""
+
+
+SCHEMA_APPEAL = """
+CREATE TABLE IF NOT EXISTS appeal_filings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL UNIQUE,
+    filed_by TEXT NOT NULL,
+    filed_by_kind TEXT NOT NULL,
+    filed_at TEXT NOT NULL,
+    grounds TEXT NOT NULL,
+    case_number TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS appeal_stays (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL UNIQUE,
+    approved_by TEXT NOT NULL,
+    approved_at TEXT NOT NULL,
+    conditions TEXT NOT NULL,
+    order_reference TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS appeal_outcomes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL UNIQUE,
+    outcome TEXT NOT NULL,
+    outcome_label TEXT NOT NULL,
+    decided_by TEXT NOT NULL,
+    decided_at TEXT NOT NULL,
+    ruling_reference TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_appeal_filing_case_id ON appeal_filings(case_id);
+CREATE INDEX IF NOT EXISTS idx_appeal_stay_case_id ON appeal_stays(case_id);
+CREATE INDEX IF NOT EXISTS idx_appeal_outcome_case_id ON appeal_outcomes(case_id);
+"""
+
+
+SCHEMA_INVESTIGATION = """
+CREATE TABLE IF NOT EXISTS investigation_findings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL UNIQUE,
+    outcome TEXT NOT NULL,
+    outcome_label TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    evidence_refs_json TEXT NOT NULL,
+    prepared_by TEXT NOT NULL,
+    prepared_at TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE TABLE IF NOT EXISTS no_case_decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL UNIQUE,
+    rationale TEXT NOT NULL,
+    grounds_json TEXT NOT NULL,
+    decided_by TEXT NOT NULL,
+    decided_at TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(case_id) REFERENCES cases(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_investigation_findings_case_id
+    ON investigation_findings(case_id);
+CREATE INDEX IF NOT EXISTS idx_no_case_decisions_case_id
+    ON no_case_decisions(case_id);
+"""
+
+
 MIGRATIONS: tuple[str, ...] = (
     SCHEMA, SCHEMA_CP, SCHEMA_RIGHT_OF_REPLY, SCHEMA_JURISDICTION,
-    SCHEMA_CHARGE_SHEET, SCHEMA_SANCTIONS,
+    SCHEMA_CHARGE_SHEET, SCHEMA_SANCTIONS, SCHEMA_ENFORCEMENT, SCHEMA_APPEAL,
+    SCHEMA_INVESTIGATION,
 )
 
 SCHEMA_VERSION = len(MIGRATIONS)

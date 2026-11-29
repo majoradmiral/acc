@@ -7,6 +7,9 @@ from app.db import all_cases, load_case, save_case, transaction
 from app.db import right_of_reply as reply_db
 from app.db import charge_sheet as charge_db
 from app.db import sanctions as sanctions_db
+from app.db import enforcement as enforcement_db
+from app.db import appeal as appeal_db
+from app.db import investigation as investigation_db
 from app.domain.audit import append_audit_event
 from app.domain.charge_sheet import ChargeSheetStatus
 from app.domain.guards import GuardError, validate_guard
@@ -92,6 +95,10 @@ def apply_transition(
                     and reply_state["status"] != ReplyStatus.REVIEWED.value):
                 raise ServiceError(409, "advocate reply review required before investigation")
         if action == "file_charges":
+            if investigation_db.has_no_case(connection, case_id):
+                raise ServiceError(
+                    409, "a recorded no-case decision blocks filing charges"
+                )
             draft = charge_db.load_draft(connection, case_id)
             if draft is None or draft["status"] != ChargeSheetStatus.DRAFT.value:
                 raise ServiceError(
@@ -101,6 +108,16 @@ def apply_transition(
             if not sanctions_db.sanctions_for_case(connection, case_id):
                 raise ServiceError(
                     409, "a recorded sanction is required before opening the appeal window"
+                )
+        if action == "close":
+            if not enforcement_db.has_records(connection, case_id):
+                raise ServiceError(
+                    409, "an enforcement record is required before closing the case"
+                )
+            if (appeal_db.load_filing(connection, case_id) is not None
+                    and appeal_db.load_outcome(connection, case_id) is None):
+                raise ServiceError(
+                    409, "a recorded appeal outcome is required before closing the case"
                 )
         try:
             state = case.apply(action, actor_id, actor_role)

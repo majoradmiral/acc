@@ -13,6 +13,7 @@ from app.adapters import JudiciaryCTSAdapter
 from app.config import CHARGE_PROVISIONS
 from app.db import load_case, save_case, transaction
 from app.db import charge_sheet as charge_db
+from app.db import investigation as investigation_db
 from app.domain.audit import append_audit_event
 from app.domain.charge_sheet import (
     ChargeCount,
@@ -130,6 +131,8 @@ def file_charges(
     with transaction(connection):
         case = _load_case(connection, case_id)
         _check_role(actor_role, FILING_ROLES, "file charges")
+        if investigation_db.has_no_case(connection, case_id):
+            raise ServiceError(409, "a recorded no-case decision blocks filing charges")
         draft = charge_db.load_draft(connection, case_id)
         if draft is None:
             raise ServiceError(409, "a charge-sheet draft is required before filing charges")
