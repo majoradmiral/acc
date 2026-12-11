@@ -49,6 +49,14 @@ npm run dev
 
 Open `http://127.0.0.1:5173`.
 
+### Local environment
+
+The web app defaults to the local API at `http://127.0.0.1:8000`. To use a
+different API URL, copy the `VITE_API_URL` setting from the root `.env.example`
+into `web/.env.local`; Vite loads the web app's local environment file. Keep
+`.env.local` out of commits. No backend secret key or database-path environment
+variable is currently implemented.
+
 ### Single command (Docker)
 
 ```powershell
@@ -78,6 +86,25 @@ npm --prefix web run build
 
 Accessibility checks and the advisory Accessibility Review Agent (ARA) are
 documented in `ACCESSIBILITY.md` and `agents/accessibility-review-agent.md`.
+
+## Branching and publishing
+
+Keep work on a short-lived branch rather than committing directly to `main`.
+Before committing, review `git status --short`, inspect the intended changes,
+run `git diff --check`, and run the relevant tests above. Stage only the files
+intended for that commit; avoid `git add .` when unrelated or untracked work is
+present.
+
+After committing, publish a branch and open a pull request for review:
+
+```powershell
+git push -u origin <branch-name>
+```
+
+Use a descriptive commit subject and body so the published change explains its
+scope, tests, and any known limitations. Do not force-push shared branches or
+include local environment files, databases, uploads, credentials, or build
+outputs.
 
 ## OCR + PII masking (Week 1)
 
