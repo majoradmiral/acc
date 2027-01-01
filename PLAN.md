@@ -197,6 +197,49 @@ Implementation code remains under `app/` and `web/`; agent code should live unde
 
 ## 8. Delivery phases and gates
 
+### Next application stage — real citizen submission and receipt
+
+The current guided form is a local-only demo preview. The next stage makes it
+submit a complaint to the authoritative case system and shows a filing receipt
+only after the server confirms persistence.
+
+**API and identity gate**
+
+- Define a citizen-facing submission contract before wiring the form.
+- Do not use `POST /registry/intake` as the citizen endpoint: it records a
+  Registry receipt and is intended for authenticated Registry staff.
+- `POST /complaints/intake` is also currently authenticated and requires
+  complainant email, phone and grounds. Decide whether to adapt it or add a
+  dedicated citizen route, and approve the citizen authentication or identity
+  verification approach before exposing it publicly.
+- Keep Registry-generated receipt metadata, such as received-by staff identity,
+  distinct from citizen-provided complaint answers.
+
+**Submission requirements**
+
+1. Map every submitted field to the approved request schema. A complainant
+   selects from approved grounds; the application must not infer legal grounds
+   from free text.
+2. Validate on the server and persist the complaint/case atomically. Generate
+   the case reference and received timestamp on the server; protect against
+   duplicate submissions.
+3. Return a receipt containing the case reference, received timestamp, and
+   initial status. The UI shows the submitted/completed tick only after this
+   successful response.
+4. On validation, network, or server failure, retain entered answers, show an
+   actionable error, and do not display a filing receipt or submitted tick.
+5. Do not log raw complaint payloads. Keep public status lookup out of scope
+   until a non-guessable, approved identity-verification method is defined.
+
+**Acceptance gate**
+
+- Tests cover successful persistence and receipt, required-field validation,
+  server/network failure, and repeated submission without duplicate cases.
+- A browser refresh after success does not lose the receipt, and the UI clearly
+  distinguishes completed form sections from a complaint accepted by the
+  system.
+- No public case details are retrievable using only a guessable case reference.
+
 | Phase | Deliverable | Gate to proceed |
 |---|---|---|
 | 0 — Charter (2 wks) | Council formed, legal memo, threat model, repo scaffold. | Council approval of charters and principles. |
