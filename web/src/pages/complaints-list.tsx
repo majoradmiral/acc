@@ -1,78 +1,58 @@
-import * as React from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { FileText, Clock, ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-
-const complaints = [
-  {
-    id: "C-20261129-AB12CD",
-    advocate: "Mwangi & Co. Advocates",
-    filed: "10 Nov 2026",
-    status: "notice-issued",
-    statusLabel: "Notice issued",
-  },
-  {
-    id: "C-20261015-EF34GH",
-    advocate: "Kamau & Associates",
-    filed: "15 Oct 2026",
-    status: "decided",
-    statusLabel: "Decided",
-  },
-  {
-    id: "C-20260902-IJ56KL",
-    advocate: "Odhiambo Chambers",
-    filed: "02 Sep 2026",
-    status: "under-review",
-    statusLabel: "Under review",
-  },
-];
+import { DemoOnlyNotice } from "@/components/demo-only-notice";
+import { demoComplaints, formatDemoDate } from "@/lib/demo-complaints";
 
 export function ComplaintsList() {
-  const navigate = useNavigate();
-
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-navy-900">My complaints</h1>
-          <p className="text-slate-600">
-            Track the status of every complaint you have filed.
-          </p>
-        </div>
-        <Link to="/complaints/new">
-          <Button variant="default">
-            <ArrowRight size={16} className="mr-2" />
-            File new complaint
-          </Button>
-        </Link>
+      <div>
+        <h1 className="text-2xl font-bold text-navy-900">Sample complaints</h1>
+        <p className="text-slate-600">
+          Examples of how case status may be presented to a complainant.
+        </p>
       </div>
 
+      <DemoOnlyNotice />
+
       <div className="space-y-4">
-        {complaints.map((complaint) => (
-          <Card
+        {demoComplaints.map((complaint) => (
+          <Link
             key={complaint.id}
-            className="cursor-pointer hover:border-teal-200 transition-border"
-            onClick={() => navigate(`/complaints/${complaint.id}`)}
+            to={`/complaints/${complaint.id}`}
+            className="block rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
-            <div className="flex justify-between items-start">
-              <div>
-                <h3 className="font-bold text-navy-900">{complaint.id}</h3>
-                <p className="text-slate-600 text-sm">
-                  {complaint.advocate}
-                </p>
-                <p className="text-xs text-slate-400 mt-1">
-                  Filed {complaint.filed}
-                </p>
+            <Card className="transition-colors hover:border-teal-300">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                <div>
+                  <h2 className="font-bold text-navy-900">{complaint.id}</h2>
+                  <p className="text-sm text-slate-600">
+                    Respondent: {complaint.respondent}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Sample filing date: {formatDemoDate(complaint.filedAt)}
+                  </p>
+                </div>
+                <Badge variant={complaint.badgeVariant}>{complaint.statusLabel}</Badge>
               </div>
-              <Badge variant={complaint.status as any}>
-                {complaint.statusLabel}
-              </Badge>
-            </div>
-          </Card>
+              {complaint.notice && (
+                <p className="mt-3 text-sm text-slate-600">
+                  Sample notice: {complaint.notice.status}
+                </p>
+              )}
+            </Card>
+          </Link>
         ))}
       </div>
+
+      <Link to="/complaints/new">
+        <Button variant="secondary">
+          File a complaint <ArrowRight size={16} className="ml-2" />
+        </Button>
+      </Link>
     </div>
   );
 }
