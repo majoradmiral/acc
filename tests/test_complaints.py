@@ -96,6 +96,16 @@ def test_intake_and_details_endpoints(client):
 
     bad = client.post("/complaints/intake", json={**intake_payload(), "summary": "short"})
     assert bad.status_code == 400
+    missing_phone = client.post(
+        "/complaints/intake",
+        json={**intake_payload(), "complainant_phone": ""},
+    )
+    assert missing_phone.status_code == 400
+    missing_email = client.post(
+        "/complaints/intake",
+        json={**intake_payload(), "complainant_email": ""},
+    )
+    assert missing_email.status_code == 400
 
 
 def test_guidance_and_contact_endpoints(client):

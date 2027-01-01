@@ -22,4 +22,9 @@ def client(database_path):
     seed_benchmark_cases(connection)
     connection.close()
     with TestClient(api.app) as test_client:
+        login = test_client.post("/auth/demo", json={"role": "SUPERADMIN"})
+        assert login.status_code == 200
+        test_client.headers.update(
+            {"Authorization": f"Bearer {login.json()['access_token']}"}
+        )
         yield test_client
