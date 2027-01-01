@@ -27,6 +27,13 @@ All write drafts/telemetry only to the governance control plane.
 | `a11y:scan`, `a11y:report` | no | no | ARA only: reads axe results and drafts findings in Plane C. |
 | System-of-record tools | n/a | n/a | DWA reads deadlines via the service layer (DB) and writes drafts to Plane C; no API-tool invocations. ARA never invokes them. |
 
+The ORA tool allowlist is not an authorization grant by itself. Every ORA task
+must use `app.control_plane.ora_guard.authorize_ora_task`, which restricts
+requests to the fixed task set and checks that the authenticated investigator
+still owns the case assignment. The future model runner must expose only these
+brokered tools and must not give the model SQL, shell, or unrestricted network
+access.
+
 ## Standard answer envelope
 
 Every agent response should carry:
