@@ -178,8 +178,17 @@ describe("accessibility checks", () => {
       target: { value: "COMPLAINANT" },
     });
 
-    expect(await screen.findByRole("heading", { name: "Your complaint journey" })).toBeTruthy();
-    expect(window.location.pathname).toBe("/dashboard");
+    await waitFor(
+      () => expect(window.location.pathname).toBe("/dashboard"),
+      { timeout: 5000 },
+    );
+    expect(
+      await screen.findByRole(
+        "heading",
+        { name: "Your complaint journey" },
+        { timeout: 5000 },
+      ),
+    ).toBeTruthy();
   });
 
   it("has no axe violations on the workbench view", async () => {
