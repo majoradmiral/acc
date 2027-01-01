@@ -15,6 +15,13 @@ class BaseAdapter:
     def emit(self, case_id: str, event_type: str, payload: dict) -> int:
         return enqueue_outbox(self.connection, case_id, self.name, event_type, payload)
 
+    def deliver(self, *, event_id: int, event_type: str, payload: dict) -> None:
+        """Acknowledge locally in the prototype; no external agency is contacted.
+
+        Production adapters must override this with idempotent delivery using
+        ``event_id`` as the receiver's idempotency key.
+        """
+
 
 class ECitizenAdapter(BaseAdapter):
     name = "ECitizenAdapter"

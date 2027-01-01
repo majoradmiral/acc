@@ -1,5 +1,19 @@
+from concurrent.futures import ThreadPoolExecutor
+
 from app.db import connect
 from app.domain.state_machine import State
+
+
+def test_request_connection_can_cross_fastapi_worker_threads(database_path):
+    connection = connect(database_path)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            result = executor.submit(
+                lambda: connection.execute("SELECT 1").fetchone()[0]
+            ).result()
+        assert result == 1
+    finally:
+        connection.close()
 
 
 def test_seed_and_golden_ledger(client):

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { axe, toHaveNoViolations } from "jest-axe";
 import { App } from "./main";
 
@@ -60,6 +60,7 @@ function response(data: unknown) {
 }
 
 function payloadFor(url: string): unknown {
+  if (url.endsWith("/management/queues")) return { queues: [], unassigned: [] };
   if (url.endsWith("/cases")) return [caseSummary];
   if (/\/cases\/[^/]+\/ledger$/.test(url)) return ledger;
   if (/\/complaints\/[^/]+\/details$/.test(url)) return complaint;
@@ -74,7 +75,24 @@ function payloadFor(url: string): unknown {
 }
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => response(payloadFor(String(input)))));
+  window.history.replaceState({}, "", "/staff/workbench");
+  window.sessionStorage.clear();
+  window.sessionStorage.setItem("acc_demo_access_token", "test-demo-token");
+  window.sessionStorage.setItem("acc_demo_role", "INVESTIGATOR");
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith("/auth/demo")) {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      return response({
+        access_token: "test-demo-token",
+        token_type: "bearer",
+        expires_in: 28800,
+        actor: { subject: `demo:${body.role.toLowerCase()}`, role: body.role },
+        simulation_only: true,
+      });
+    }
+    return response(payloadFor(url));
+  }));
   vi.stubGlobal("matchMedia", vi.fn().mockImplementation((query: string) => ({
     matches: false,
     media: query,
@@ -89,13 +107,14 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.sessionStorage.clear();
   vi.unstubAllGlobals();
 });
 
-async function renderView(buttonName?: string, headingName = "C-GOLDEN") {
+async function renderView(buttonName?: string, headingName = "Case workbench") {
   const result = render(<App />);
   await waitFor(() => {
-    expect(screen.getByRole("heading", { level: 1, name: "C-GOLDEN" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Case workbench" })).toBeTruthy();
   });
   if (buttonName) {
     fireEvent.click(screen.getByRole("button", { name: buttonName }));
@@ -109,6 +128,69 @@ async function renderView(buttonName?: string, headingName = "C-GOLDEN") {
 const renderLoadedApp = () => renderView();
 
 describe("accessibility checks", () => {
+  it("provides a public landing page at the root", async () => {
+    window.history.replaceState({}, "", "/");
+    const { container } = render(<App />);
+
+    expect(screen.getByRole("heading", {
+      name: "A clearer way to prepare a complaint about an advocate.",
+    })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /staff demo sign-in/i })).toBeTruthy();
+    expect(await axe(container)).toHaveNoViolations();
+  }, 30000);
+
+  it("keeps staff queues in the separate staff navigation shell", async () => {
+    window.history.replaceState({}, "", "/staff/queues");
+    window.sessionStorage.setItem("acc_demo_role", "SUPERADMIN");
+    const { container } = render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Division queues" })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Staff navigation" })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Main navigation" })).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  }, 30000);
+
+  it("exposes applicant navigation on narrow screens", async () => {
+    window.history.replaceState({}, "", "/dashboard");
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+
+    const mobileNav = screen.getByRole("navigation", { name: "Mobile navigation" });
+    expect(within(mobileNav).getByRole("link", { name: "My Complaints" })).toBeTruthy();
+  });
+
+  it("clears the demo session when the applicant logs out", async () => {
+    window.history.replaceState({}, "", "/dashboard");
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: /log out/i }));
+
+    await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
+    expect(window.sessionStorage.getItem("acc_demo_access_token")).toBeNull();
+    expect(window.sessionStorage.getItem("acc_demo_role")).toBeNull();
+  });
+
+  it("takes the demo role switcher to the matching applicant surface", async () => {
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText(/demo role/i), {
+      target: { value: "COMPLAINANT" },
+    });
+
+    await waitFor(
+      () => expect(window.location.pathname).toBe("/dashboard"),
+      { timeout: 5000 },
+    );
+    expect(
+      await screen.findByRole(
+        "heading",
+        { name: "Your complaint journey" },
+        { timeout: 5000 },
+      ),
+    ).toBeTruthy();
+  });
+
   it("has no axe violations on the workbench view", async () => {
     const { container } = await renderLoadedApp();
     expect(await axe(container)).toHaveNoViolations();
@@ -139,7 +221,7 @@ describe("accessibility checks", () => {
     expect(skip.getAttribute("href")).toBe("#main");
     expect(document.getElementById("main")?.tagName).toBe("MAIN");
 
-    expect(screen.getByLabelText(/view as/i)).toBeTruthy();
+    expect(screen.getByLabelText(/demo role/i)).toBeTruthy();
     expect(screen.getByLabelText(/add another document/i)).toBeTruthy();
   });
 
@@ -159,5 +241,41 @@ describe("accessibility checks", () => {
 
     fireEvent.keyDown(document.activeElement ?? close, { key: "Escape" });
     await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  it("shows the selected case in the sync drawer", async () => {
+    await renderLoadedApp();
+
+    fireEvent.click(screen.getByRole("button", { name: /sync drawer/i }));
+
+    expect(await screen.findByText("Emitted events for case C-GOLDEN:")).toBeTruthy();
+  });
+
+  it("creates a simulation-only session for the selected demo role", async () => {
+    window.history.replaceState({}, "", "/sign-in");
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText(/choose a simulated role/i), {
+      target: { value: "COMPLAINANT" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /continue as this demo role/i }));
+
+    await waitFor(() => expect(window.location.pathname).toBe("/dashboard"));
+    expect(window.sessionStorage.getItem("acc_demo_access_token")).toBe("test-demo-token");
+    expect(window.sessionStorage.getItem("acc_demo_role")).toBe("COMPLAINANT");
+  });
+
+  it("routes staff demo identities into the staff shell", async () => {
+    window.history.replaceState({}, "", "/sign-in");
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText(/choose a simulated role/i), {
+      target: { value: "SUPERADMIN" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /continue as this demo role/i }));
+
+    await waitFor(() => expect(window.location.pathname).toBe("/staff/workbench"));
+    expect(await screen.findByRole("heading", { name: "Case workbench" })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Staff navigation" })).toBeTruthy();
   });
 });

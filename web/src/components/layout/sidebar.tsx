@@ -18,9 +18,9 @@ const navItems = [
   { href: "/profile", label: "Profile & Verification", icon: User },
 ];
 
-export function Sidebar() {
+export function Sidebar({ label = "Main navigation" }: { label?: string }) {
   return (
-    <nav className="p-4 space-y-1" aria-label="Main navigation">
+    <nav className="p-4 space-y-1" aria-label={label}>
       {navItems.map((item) => {
         const Icon = item.icon;
         return (

@@ -27,6 +27,12 @@ officer.
 ## Hard limits
 
 - Read-only on the system of record; no write tools.
+- Requests use only the fixed tasks `case_summary`, `evidence_checklist`,
+  `ledger_explanation` and `deadline_review`; no arbitrary SQL, URL, or tool
+  selection.
+- Before every retrieval, `app.control_plane.ora_guard.authorize_ora_task`
+  checks the authenticated investigator identity against the case's current
+  assignment. A prior authorization must not be reused after a handoff.
 - Cannot call `POST /cases/{id}/transitions` or `POST /cases/{id}/orders`.
 - Role/assignment scope enforced by the tool broker before retrieval.
 - Cannot answer “what should we decide?” — it may only lay out facts, rules and

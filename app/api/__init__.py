@@ -6,15 +6,18 @@ from decimal import Decimal
 from functools import wraps
 import sqlite3
 
-from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.control_plane.routes import router as control_plane_router
+from app.auth import Principal, demo_identity_provider, identity_provider
+from app.config import OUTBOX_MAX_BATCH_SIZE
 from app.db import get_db
 from app.domain.complaints import Ground, OrderType
 from app.domain.jurisdiction import JurisdictionOutcome
 from app.domain.ledger import Direction
+from app.domain.registry import FormLanguage, IntakeChannel
 from app.domain.state_machine import Role
 from app.services import (
     appeal,
@@ -26,16 +29,57 @@ from app.services import (
     evidence,
     integration,
     investigation,
+    handoff,
     jurisdiction,
     ledger,
     orders,
     reference,
+    registry,
     right_of_reply,
     sanctions,
 )
 from app.services.errors import ServiceError
 
-app = FastAPI(title="ACC Workbench", version="0.1.0")
+PUBLIC_PATHS = {
+    "/auth/demo",
+    "/grounds",
+    "/reference/contact",
+    "/reference/orders",
+    "/docs",
+    "/openapi.json",
+    "/redoc",
+}
+
+
+def require_identity(
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> Principal | None:
+    if request.url.path in PUBLIC_PATHS:
+        return None
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=401,
+            detail="authenticated session required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    token = authorization.removeprefix("Bearer ").strip()
+    principal = identity_provider.authenticate(token)
+    if principal is None:
+        raise HTTPException(
+            status_code=401,
+            detail="session is invalid or expired",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    request.state.principal = principal
+    return principal
+
+
+app = FastAPI(
+    title="ACC Workbench",
+    version="0.1.0",
+    dependencies=[Depends(require_identity)],
+)
 app.include_router(control_plane_router)
 app.add_middleware(
     CORSMiddleware,
@@ -92,6 +136,204 @@ class ComplaintRequest(BaseModel):
     summary: str
     remedy_requested: str
     requested_amount: Decimal | None = None
+
+
+class RegistryComplaintRequest(BaseModel):
+    case_id: str | None = None
+    complainant_name: str
+    complainant_email: str | None = None
+    complainant_phone: str | None = None
+    respondent_advocate: str
+    respondent_firm: str = ""
+    grounds: list[Ground] = Field(default_factory=list)
+    summary: str
+    remedy_requested: str
+    requested_amount: Decimal | None = None
+
+
+class RegistryReceiptRequest(BaseModel):
+    channel: IntakeChannel
+    received_at: datetime
+    form_language: FormLanguage
+    form_signed: bool
+    filed_on_behalf: bool
+    authorization_received: bool | None = None
+    documents_received: list[str] = Field(default_factory=list)
+    file_reference_number: str
+    tracking_number: str
+    physical_docket_location: str | None = None
+
+
+class HelpFormModel(BaseModel):
+    model_config = {"extra": "forbid"}
+
+
+class HelpFormNameRequest(HelpFormModel):
+    surname: str | None = None
+    first_name: str | None = None
+    other_names: str | None = None
+    title: str | None = None
+    identification_type: str | None = None
+    identification_number: str | None = None
+
+
+class HelpFormAddressRequest(HelpFormModel):
+    postal_address: str | None = None
+    postcode: str | None = None
+    town: str | None = None
+    building: str | None = None
+    street: str | None = None
+    county: str | None = None
+    sub_county: str | None = None
+    division: str | None = None
+    location: str | None = None
+    sub_location: str | None = None
+
+
+class HelpFormContactsRequest(HelpFormModel):
+    mobile: str | None = None
+    office: str | None = None
+    home: str | None = None
+    email: str | None = None
+
+
+class HelpFormFilerRequest(HelpFormModel):
+    name: HelpFormNameRequest = Field(default_factory=HelpFormNameRequest)
+    postal_address: str | None = None
+    physical_address: HelpFormAddressRequest = Field(default_factory=HelpFormAddressRequest)
+    contacts: HelpFormContactsRequest = Field(default_factory=HelpFormContactsRequest)
+
+
+class HelpFormRepresentedPersonRequest(HelpFormModel):
+    full_name: str | None = None
+    postal_address: str | None = None
+    reason: str | None = None
+    authorized_to_act: bool | None = None
+
+
+class HelpFormAdvocateRequest(HelpFormModel):
+    name: HelpFormNameRequest = Field(default_factory=HelpFormNameRequest)
+    firm_name: str | None = None
+    firm_size: str | None = None
+    postal_address: str | None = None
+    postcode: str | None = None
+    town: str | None = None
+    physical_address: HelpFormAddressRequest = Field(default_factory=HelpFormAddressRequest)
+    contacts: HelpFormContactsRequest = Field(default_factory=HelpFormContactsRequest)
+
+
+class HelpFormClientMatterRequest(HelpFormModel):
+    first_contact_date: str | None = None
+    last_contact_date: str | None = None
+    complaint_raised_in_writing: bool | None = None
+    raised_with: str | None = None
+    correspondence_enclosed: bool | None = None
+    why_not_raised_in_writing: str | None = None
+    advocate_file_reference: str | None = None
+    first_raised_date: str | None = None
+    advocate_stopped_acting: bool | None = None
+    last_contact_details: str | None = None
+    fee_note_received: bool | None = None
+    written_fee_agreement: bool | None = None
+    no_written_fee_agreement_understanding: str | None = None
+    fees_paid: bool | None = None
+    amount_paid: str | None = None
+    receipts_issued: bool | None = None
+    taken_to_court_for_fees: str | None = None
+    fee_proceedings_date: str | None = None
+
+
+class HelpFormNewAdvocateRequest(HelpFormModel):
+    instructed: bool | None = None
+    name: HelpFormNameRequest = Field(default_factory=HelpFormNameRequest)
+    firm_name: str | None = None
+    postal_address: str | None = None
+    postcode: str | None = None
+    physical_address: HelpFormAddressRequest = Field(default_factory=HelpFormAddressRequest)
+    contacts: HelpFormContactsRequest = Field(default_factory=HelpFormContactsRequest)
+    date_instructed: str | None = None
+    may_contact: bool | None = None
+
+
+class HelpFormWorkDetailsRequest(HelpFormModel):
+    work_description: str | None = None
+    status: str | None = None
+    suit_filed: bool | None = None
+    suit_number: str | None = None
+    court: str | None = None
+    parties: str | None = None
+    stage: str | None = None
+    court_documents: list[str] = Field(default_factory=list)
+
+
+class HelpFormEstateDetailsRequest(HelpFormModel):
+    estate_matter: bool | None = None
+    deceased_name: str | None = None
+    date_of_death: str | None = None
+    administrators: str | None = None
+    is_beneficiary: bool | None = None
+    other_beneficiaries: str | None = None
+
+
+class HelpFormRoadAccidentDetailsRequest(HelpFormModel):
+    road_accident_matter: bool | None = None
+    persons_injured_or_killed: str | None = None
+    insured_or_defendant: str | None = None
+    insurer: str | None = None
+    policy_number: str | None = None
+    claim_number: str | None = None
+    settlement_amount: str | None = None
+    amount_paid_to_beneficiary: str | None = None
+
+
+class RegistryHelpFormRequest(HelpFormModel):
+    schema_version: int = 1
+    filer: HelpFormFilerRequest = Field(default_factory=HelpFormFilerRequest)
+    represented_person: HelpFormRepresentedPersonRequest = Field(
+        default_factory=HelpFormRepresentedPersonRequest
+    )
+    respondent_advocate: HelpFormAdvocateRequest = Field(
+        default_factory=HelpFormAdvocateRequest
+    )
+    relationship_to_advocate: str | None = None
+    other_relationship: str | None = None
+    client_matter: HelpFormClientMatterRequest = Field(
+        default_factory=HelpFormClientMatterRequest
+    )
+    new_advocate: HelpFormNewAdvocateRequest = Field(
+        default_factory=HelpFormNewAdvocateRequest
+    )
+    work_details: HelpFormWorkDetailsRequest = Field(
+        default_factory=HelpFormWorkDetailsRequest
+    )
+    estate_details: HelpFormEstateDetailsRequest = Field(
+        default_factory=HelpFormEstateDetailsRequest
+    )
+    road_accident_details: HelpFormRoadAccidentDetailsRequest = Field(
+        default_factory=HelpFormRoadAccidentDetailsRequest
+    )
+    complaint_description: str | None = None
+    requested_remedies: list[str] = Field(default_factory=list)
+    documents_requested_back: list[str] = Field(default_factory=list)
+    other_remedy_details: str | None = None
+    declaration_date: str | None = None
+
+
+class RegistryIntakeRequest(BaseModel):
+    complaint: RegistryComplaintRequest
+    receipt: RegistryReceiptRequest
+    help_form: RegistryHelpFormRequest | None = None
+
+
+class HandoffRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    to_division: Role
+    reason: str
+
+
+class HandoffRejectRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    reason: str
 
 
 class OrderRequest(BaseModel):
@@ -258,6 +500,33 @@ class NoCaseRequest(BaseModel):
 CONTACT = reference.CONTACT
 
 
+class DemoSessionRequest(BaseModel):
+    role: Role
+
+
+@app.post("/auth/demo")
+def create_demo_session(body: DemoSessionRequest) -> dict:
+    token, principal = demo_identity_provider.create_session(body.role)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "expires_in": demo_identity_provider.lifetime_seconds,
+        "actor": {"subject": principal.subject, "role": principal.role.value},
+        "simulation_only": True,
+    }
+
+
+@app.get("/auth/me")
+def get_demo_identity(
+    principal: Principal = Depends(require_identity),
+) -> dict:
+    return {
+        "subject": principal.subject,
+        "role": principal.role.value,
+        "simulation_only": True,
+    }
+
+
 @app.post("/cases")
 @_translate_errors
 def create_case(
@@ -292,6 +561,36 @@ def file_complaint(
     return complaints.file_complaint(conn, **body.model_dump())
 
 
+@app.post("/registry/intake", status_code=201)
+@_translate_errors
+def record_registry_intake(
+    body: RegistryIntakeRequest,
+    principal: Principal = Depends(require_identity),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return registry.receive_complaint(
+        conn,
+        complaint=body.complaint.model_dump(exclude={"case_id"}),
+        receipt=body.receipt.model_dump(),
+        actor_id=principal.subject,
+        actor_role=principal.role,
+        help_form=(
+            body.help_form.model_dump(exclude_none=True)
+            if body.help_form is not None else None
+        ),
+    )
+
+
+@app.get("/cases/{case_id}/registry")
+@_translate_errors
+def get_registry_receipt(
+    case_id: str,
+    principal: Principal = Depends(require_identity),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return registry.get_receipt(conn, case_id, principal.role)
+
+
 @app.get("/complaints/{case_id}/details")
 @_translate_errors
 def get_complaint_details(
@@ -305,6 +604,79 @@ def get_complaint_details(
 @_translate_errors
 def list_cases(conn: sqlite3.Connection = Depends(get_db)) -> list[dict]:
     return cases.list_cases(conn)
+
+
+@app.post("/cases/{case_id}/handoffs", status_code=201)
+@_translate_errors
+def request_case_handoff(
+    case_id: str,
+    body: HandoffRequest,
+    principal: Principal = Depends(require_identity),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return handoff.request_handoff(
+        conn,
+        case_id,
+        to_division=body.to_division,
+        reason=body.reason,
+        actor_id=principal.subject,
+        actor_role=principal.role,
+    )
+
+
+@app.post("/cases/{case_id}/handoffs/{handoff_id}/accept")
+@_translate_errors
+def accept_case_handoff(
+    case_id: str,
+    handoff_id: int,
+    principal: Principal = Depends(require_identity),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return handoff.accept_handoff(
+        conn,
+        case_id,
+        handoff_id,
+        actor_id=principal.subject,
+        actor_role=principal.role,
+    )
+
+
+@app.post("/cases/{case_id}/handoffs/{handoff_id}/reject")
+@_translate_errors
+def reject_case_handoff(
+    case_id: str,
+    handoff_id: int,
+    body: HandoffRejectRequest,
+    principal: Principal = Depends(require_identity),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return handoff.reject_handoff(
+        conn,
+        case_id,
+        handoff_id,
+        reason=body.reason,
+        actor_id=principal.subject,
+        actor_role=principal.role,
+    )
+
+
+@app.get("/cases/{case_id}/handoffs")
+@_translate_errors
+def list_case_handoffs(
+    case_id: str,
+    principal: Principal = Depends(require_identity),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> list[dict]:
+    return handoff.get_case_handoffs(conn, case_id, principal.role)
+
+
+@app.get("/management/queues")
+@_translate_errors
+def list_management_queues(
+    principal: Principal = Depends(require_identity),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return handoff.management_queues(conn, principal.role, principal.subject)
 
 
 @app.get("/grounds")
@@ -507,6 +879,40 @@ def list_events(
     conn: sqlite3.Connection = Depends(get_db),
 ) -> list[dict]:
     return integration.list_events(conn, case_id)
+
+
+@app.get("/outbox/stats")
+@_translate_errors
+def get_outbox_stats(
+    principal: Principal = Depends(require_identity),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return integration.outbox_stats(conn, principal.role)
+
+
+@app.post("/outbox/process")
+@_translate_errors
+def process_outbox(
+    limit: int | None = Query(default=None, ge=1, le=OUTBOX_MAX_BATCH_SIZE),
+    principal: Principal = Depends(require_identity),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return integration.process_outbox(conn, principal.role, limit)
+
+
+@app.post("/outbox/{event_id}/retry")
+@_translate_errors
+def retry_outbox_event(
+    event_id: int,
+    principal: Principal = Depends(require_identity),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    return integration.retry_event(
+        conn,
+        event_id,
+        actor_id=principal.subject,
+        actor_role=principal.role,
+    )
 
 
 @app.post("/cases/{case_id}/sync")

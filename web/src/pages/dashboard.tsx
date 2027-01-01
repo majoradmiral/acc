@@ -1,139 +1,136 @@
-import * as React from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  Clock,
-  FileText,
-  Shield,
-  Bell,
-  CheckCircle2,
-  AlertCircle,
-  ArrowRight,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Link } from "react-router-dom";
+import { ArrowRight, Bell, Check, Clock3, FilePlus2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-
-const trackerSteps = [
-  { id: "submitted", label: "Submitted", status: "completed" as const },
-  { id: "registered", label: "Registered", status: "completed" as const },
-  { id: "notice", label: "Notice issued", status: "current" as const },
-  { id: "investigation", label: "Under investigation", status: "pending" as const },
-  { id: "decided", label: "Decided", status: "pending" as const },
-];
+import { DemoOnlyNotice } from "@/components/demo-only-notice";
+import { demoComplaints, formatDemoDate } from "@/lib/demo-complaints";
 
 export function Dashboard() {
-  const navigate = useNavigate();
-
-  const summaryCards = [
-    { label: "Active cases", value: "1", color: "blue" },
-    { label: "Unread notices", value: "0", color: "slate" },
-    { label: "Closed cases", value: "0", color: "green" },
-  ];
+  const complaint = demoComplaints[0];
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-navy-900">Dashboard</h1>
-        <p className="text-slate-600">
-          Track your active case and see what needs your attention.
-        </p>
-      </div>
+    <main id="main" className="mx-auto w-full max-w-6xl space-y-7 py-4 sm:py-8">
+      <header className="flex flex-col gap-5 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8 md:flex-row md:items-end md:justify-between">
+        <div className="max-w-2xl">
+          <p className="eyebrow">Applicant portal · sample workspace</p>
+          <h1 className="mt-2 font-serif text-3xl font-bold text-navy-900 sm:text-4xl">
+            Your complaint journey
+          </h1>
+          <p className="mb-0 mt-3 max-w-xl leading-7 text-slate-600">
+            A simple view of recorded milestones and the next date in this
+            demonstration case.
+          </p>
+        </div>
+        <Link to="/complaints/new" className="btn btn--primary w-full justify-center md:w-auto">
+          <FilePlus2 size={18} aria-hidden="true" />
+          Start a complaint preview
+        </Link>
+      </header>
 
-      <div className="grid md:grid-cols-3 gap-6">
-        {summaryCards.map((card, i) => (
-          <Card key={i}>
-            <h3 className="text-sm font-medium text-slate-500">{card.label}</h3>
-            <div className="mt-2 flex items-baseline gap-1">
-              <span className="text-2xl font-bold text-navy-900">{card.value}</span>
-            </div>
-          </Card>
-        ))}
-      </div>
+      <DemoOnlyNotice />
 
-      <div className="bg-white border border-slate-200 rounded-lg p-6">
-        <h2 className="text-lg font-bold text-navy-900 mb-4">Your active case</h2>
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h3 className="font-bold text-navy-900">C-20261129-AB12CD</h3>
-            <p className="text-sm text-slate-500">
-              vs. Mwangi & Co. Advocates · Client funds not accounted for
-            </p>
+      <section aria-label="Sample case summary" className="grid gap-4 sm:grid-cols-3">
+        <article className="portal-metric">
+          <p className="eyebrow">Tracking reference</p>
+          <p className="mt-3 break-all font-mono text-lg font-bold text-navy-900">
+            {complaint.id}
+          </p>
+          <p className="mb-0 mt-2 text-sm text-slate-600">Sample reference only</p>
+        </article>
+        <article className="portal-metric">
+          <p className="eyebrow">Current stage</p>
+          <div className="mt-3">
+            <Badge variant={complaint.badgeVariant}>{complaint.statusLabel}</Badge>
           </div>
-          <Badge variant="notice-issued">
-            <Clock size={14} className="mr-2" /> Notice issued
-          </Badge>
-        </div>
+          <p className="mb-0 mt-3 text-sm text-slate-600">
+            Respondent: {complaint.respondent}
+          </p>
+        </article>
+        <article className="portal-metric">
+          <p className="eyebrow">Sample filing date</p>
+          <p className="mt-3 text-xl font-bold text-navy-900">
+            {formatDemoDate(complaint.filedAt)}
+          </p>
+          <p className="mb-0 mt-2 text-sm text-slate-600">
+            Dates shown are examples, not live case updates.
+          </p>
+        </article>
+      </section>
 
-        <div className="mb-6">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-slate-600">Progress</span>
-            <span className="text-sm font-medium text-teal-600">40% complete</span>
-          </div>
-          <Progress value={40} />
-        </div>
-
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6" role="status" aria-live="polite">
-          <div className="flex items-start gap-3">
-            <AlertCircle size={20} className="text-amber-600 mt-0.5" />
-            <div>
-              <h3 className="font-bold text-amber-800 text-sm">Action required: Advocate response</h3>
-              <p className="text-amber-700 text-sm">
-                The advocate&rsquo;s response to your notice is due by{" "}
-                <span className="font-bold">29 November 2026</span>. If you do not hear
-                back, the case may proceed to investigation.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          {trackerSteps.map((step) => (
-            <div
-              key={step.id}
-              className="flex items-center gap-3 py-2"
-            >
-              <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border">
-                {step.status === "completed" && (
-                  <span className="text-green-600 border-green-200 bg-green-50">
-                    <CheckCircle2 size={12} />
-                  </span>
-                )}
-                {step.status === "current" && (
-                  <span className="text-teal-600 border-teal-200 bg-teal-50">
-                    {trackerSteps.indexOf(step) + 1}
-                  </span>
-                )}
-                {step.status === "pending" && (
-                  <span className="text-slate-400 border-slate-200 bg-slate-50">
-                    {trackerSteps.indexOf(step) + 1}
-                  </span>
-                )}
-              </div>
-              <span className={
-                step.status === "completed" ? "text-slate-600"
-                : step.status === "current" ? "text-teal-700 font-medium"
-                : "text-slate-400"
-              }>
-                {step.label}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="flex gap-4">
-        <Button
-          onClick={() => navigate("/complaints/new")}
-          className="flex-1"
+      <div className="grid gap-5 lg:grid-cols-5">
+        <section
+          className="portal-panel lg:col-span-3"
+          aria-labelledby="sample-progress-heading"
         >
-          <ArrowRight size={16} className="mr-2" />
-          File another complaint
-        </Button>
-        <Button variant="secondary" className="flex-1">
-          View all complaints
-        </Button>
+          <div className="mb-6">
+            <p className="eyebrow">Case activity</p>
+            <h2 id="sample-progress-heading" className="mt-2 font-serif text-2xl font-bold text-navy-900">
+              What has happened
+            </h2>
+          </div>
+          <ol className="space-y-0">
+            {complaint.timeline.map((event, index) => (
+              <li key={event.id} className="relative flex gap-4 pb-6 last:pb-0">
+                {index < complaint.timeline.length - 1 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-[15px] top-8 h-[calc(100%-1rem)] w-px bg-emerald-200"
+                  />
+                )}
+                <span className="relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-900 ring-4 ring-white">
+                  <Check size={16} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1 border-b border-slate-100 pb-5 last:border-0 last:pb-0">
+                  <p className="mb-1 font-semibold text-navy-900">{event.title}</p>
+                  <p className="mb-0 text-sm text-slate-600">
+                    Sample date: {formatDemoDate(event.date)}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <aside className="portal-panel lg:col-span-2" aria-labelledby="sample-notice-heading">
+          <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-900">
+            <Bell size={20} aria-hidden="true" />
+          </div>
+          <p className="eyebrow">Reply status · sample</p>
+          <h2 id="sample-notice-heading" className="mt-2 font-serif text-xl font-bold text-navy-900">
+            {complaint.notice?.status ?? "No sample notice"}
+          </h2>
+          {complaint.notice && (
+            <dl className="mt-5 space-y-4">
+              <div>
+                <dt className="text-sm text-slate-600">Sample service date</dt>
+                <dd className="mt-1 font-semibold text-navy-900">
+                  {formatDemoDate(complaint.notice.servedAt)}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-amber-50 p-4">
+                <dt className="flex items-center gap-2 text-sm font-semibold text-amber-950">
+                  <Clock3 size={16} aria-hidden="true" />
+                  Sample response deadline
+                </dt>
+                <dd className="mt-1 font-bold text-amber-950">
+                  {formatDemoDate(complaint.notice.dueAt)}
+                </dd>
+              </div>
+            </dl>
+          )}
+          <p className="mb-0 mt-5 text-sm leading-6 text-slate-600">
+            Response details are not shown in this complainant-facing example.
+          </p>
+        </aside>
       </div>
-    </div>
+
+      <nav aria-label="Sample case actions" className="flex flex-wrap gap-3">
+        <Link to={`/complaints/${complaint.id}`} className="btn btn--secondary">
+          View sample case <ArrowRight size={17} aria-hidden="true" />
+        </Link>
+        <Link to="/notices" className="btn btn--secondary">
+          View sample notices
+        </Link>
+      </nav>
+    </main>
   );
 }

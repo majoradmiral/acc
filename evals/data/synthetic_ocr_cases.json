@@ -1,0 +1,45 @@
+{
+  "dataset_version": 1,
+  "synthetic_only": true,
+  "cases": [
+    {
+      "id": "receipt-contact-and-payment",
+      "text": "RECEIPT\nClient: Mila Synthetic\nPhone: +254 700 000 001\nID No: 80000001\nPaid: KES 15,500.00\nBalance: KES 2,000.00",
+      "names": ["Mila Synthetic"],
+      "expected_pii": [
+        {"type": "person_name", "value": "Mila Synthetic"},
+        {"type": "phone", "value": "+254 700 000 001"},
+        {"type": "id_number", "value": "80000001"}
+      ],
+      "preserve": ["KES 15,500.00", "KES 2,000.00"]
+    },
+    {
+      "id": "client-letter-email-and-phone",
+      "text": "Dear ACC,\nPlease contact Noor Example at noor@example.invalid or 0711 111 002.\nThe amount in question is KES 450,000.",
+      "names": ["Noor Example"],
+      "expected_pii": [
+        {"type": "person_name", "value": "Noor Example"},
+        {"type": "email", "value": "noor@example.invalid"},
+        {"type": "phone", "value": "0711 111 002"}
+      ],
+      "preserve": ["KES 450,000"]
+    },
+    {
+      "id": "statement-contextual-id",
+      "text": "Account holder: Kito Sample\nPassport No. 70000002\nTransaction total: 45,000.00",
+      "names": ["Kito Sample"],
+      "expected_pii": [
+        {"type": "person_name", "value": "Kito Sample"},
+        {"type": "id_number", "value": "70000002"}
+      ],
+      "preserve": ["45,000.00"]
+    },
+    {
+      "id": "amounts-and-reference-only",
+      "text": "File reference ACC-4500000. Amount received KES 4,500,000; balance KES 3,300,000.",
+      "names": [],
+      "expected_pii": [],
+      "preserve": ["ACC-4500000", "KES 4,500,000", "KES 3,300,000"]
+    }
+  ]
+}

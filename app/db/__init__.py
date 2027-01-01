@@ -23,9 +23,13 @@ from app.domain.state_machine import Case, Role, State
 
 
 def connect(database: str = "acc.db") -> sqlite3.Connection:
-    """Open an independently owned connection with integrity and concurrency pragmas."""
+    """Open a request-owned connection that may cross FastAPI worker threads."""
     Path(database).parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(database, isolation_level=None)
+    connection = sqlite3.connect(
+        database,
+        isolation_level=None,
+        check_same_thread=False,
+    )
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA journal_mode = WAL")
@@ -220,8 +224,8 @@ def save_complaint(connection: sqlite3.Connection, complaint: Complaint) -> None
         (
             complaint.case_id,
             complaint.complainant_name,
-            complaint.complainant_email,
-            complaint.complainant_phone,
+            complaint.complainant_email or None,
+            complaint.complainant_phone or None,
             complaint.respondent_advocate,
             complaint.respondent_firm,
             json.dumps([ground.value for ground in complaint.grounds]),

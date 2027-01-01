@@ -73,3 +73,25 @@ NO_CASE_GROUNDS: tuple[str, ...] = (
     "no_advocate_client_relationship",
     "withdrawn_by_complainant",
 )
+
+# TO CONFIRM — ADR (IHADR) suitability, terms and breach wording with state counsel.
+ADR_SUITABILITY_LABEL = "ADR suitability confirmed (official wording to confirm)"
+ADR_SETTLEMENT_LABEL = "Settlement terms recorded (official wording to confirm)"
+ADR_BREACH_LABEL = "ADR breach recorded (official wording to confirm)"
+# TO CONFIRM — maximum days an ADR process may run before it is deemed failed.
+ADR_MAX_DAYS = 90
+# TO CONFIRM — breach consequence options.
+ADR_BREACH_CONSEQUENCES: tuple[str, ...] = (
+    "return_to_investigation",
+    "refer_to_tribunal",
+    "enforce_settlement",
+)
+
+# Operational defaults for the local outbox processor; tune and monitor them
+# against the production adapter SLA before deployment.
+OUTBOX_MAX_ATTEMPTS = 5
+OUTBOX_RETRY_BASE_SECONDS = 30
+OUTBOX_RETRY_MAX_SECONDS = 3600
+OUTBOX_PROCESSING_LEASE_SECONDS = 300
+OUTBOX_DEFAULT_BATCH_SIZE = 25
+OUTBOX_MAX_BATCH_SIZE = 100

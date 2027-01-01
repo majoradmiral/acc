@@ -156,8 +156,8 @@ class OrderValidationError(ValueError):
 class Complaint:
     case_id: str
     complainant_name: str
-    complainant_email: str
-    complainant_phone: str
+    complainant_email: str | None
+    complainant_phone: str | None
     respondent_advocate: str
     respondent_firm: str
     grounds: tuple[Ground, ...]
@@ -166,18 +166,32 @@ class Complaint:
     requested_amount: Decimal | None
     submitted_at: str
 
-    def validate(self) -> None:
+    def validate(
+        self,
+        *,
+        require_ground: bool = True,
+        allow_missing_contact: bool = False,
+    ) -> None:
         for label, value in (
             ("complainant_name", self.complainant_name),
-            ("complainant_phone", self.complainant_phone),
             ("respondent_advocate", self.respondent_advocate),
             ("remedy_requested", self.remedy_requested),
         ):
             if not value.strip():
                 raise ComplaintValidationError(f"{label} is required")
-        if not EMAIL_RE.match(self.complainant_email.strip()):
+        if not allow_missing_contact and (
+            not self.complainant_phone or not self.complainant_phone.strip()
+        ):
+            raise ComplaintValidationError("complainant_phone is required")
+        if (
+            not allow_missing_contact
+            and not self.complainant_email
+        ) or (
+            self.complainant_email
+            and not EMAIL_RE.match(self.complainant_email.strip())
+        ):
             raise ComplaintValidationError("complainant_email must be a valid email address")
-        if not self.grounds:
+        if require_ground and not self.grounds:
             raise ComplaintValidationError("at least one ground of misconduct is required")
         if len(self.summary.strip()) < 20:
             raise ComplaintValidationError("summary must contain at least 20 characters")

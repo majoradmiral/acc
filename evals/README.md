@@ -30,8 +30,23 @@ evals/
   golden/            cases + expected answers + allowed citations
   adversarial/       prompt injection and PII extraction attempts
   reports/           versioned results
-  run_eval.py        future runner (not yet implemented)
+  data/              synthetic-only OCR transcript fixtures
+  run_ocr_pii_eval.py  repeatable PII masking and amount-preservation eval
 ```
+
+Run the current synthetic masking evaluation from the repository root:
+
+```powershell
+python -m evals.run_ocr_pii_eval
+```
+
+The JSON report contains aggregate counts and case identifiers only; it does
+not include transcript text or extracted values. Fixtures are fabricated and
+must not be replaced with real complainant documents. This evaluates PII
+masking and amount preservation after OCR, not OCR recognition accuracy, legal
+triage quality, or Data Protection Act compliance. OCR accuracy requires a
+separately reviewed, representative synthetic image set and a defined scoring
+protocol before it can be claimed.
 
 ## Gate thresholds (draft — council to approve)
 
