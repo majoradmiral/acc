@@ -167,17 +167,28 @@ def save_ocr_job(
     masked_text: str | None,
     average_confidence: float | None,
     below_threshold: bool,
+    masked_blocks_json: str | None = None,
+    extracted_fields_json: str | None = None,
+    redaction_count: int = 0,
+    engine_version: str | None = None,
+    quality_status: str = "ok",
+    quality_message: str = "",
+    deskew_angle: float = 0.0,
 ) -> int:
     # Raw OCR text may contain PII; persist only masked text.
     _ = full_text
     cursor = connection.execute(
         """INSERT INTO ocr_jobs
            (case_id, evidence_id, engine, status, full_text, masked_text,
-            average_confidence, below_threshold, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            average_confidence, below_threshold, created_at,
+            masked_blocks_json, extracted_fields_json, redaction_count,
+            engine_version, quality_status, quality_message, deskew_angle)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (case_id, evidence_id, engine, status, None, masked_text,
          average_confidence, int(below_threshold),
-         datetime.now().isoformat()),
+         datetime.now().isoformat(), masked_blocks_json,
+         extracted_fields_json, redaction_count, engine_version,
+         quality_status, quality_message, deskew_angle),
     )
     return int(cursor.lastrowid)
 
@@ -186,6 +197,16 @@ def _scrub_ocr_job(row) -> dict:
     job = dict(row)
     # Defense in depth: never expose raw OCR text, even for legacy rows.
     job["full_text"] = None
+    if job.get("masked_blocks_json"):
+        job["masked_blocks"] = json.loads(job["masked_blocks_json"])
+    else:
+        job["masked_blocks"] = []
+    if job.get("extracted_fields_json"):
+        job["extracted_fields"] = json.loads(job["extracted_fields_json"])
+    else:
+        job["extracted_fields"] = {}
+    job.pop("masked_blocks_json", None)
+    job.pop("extracted_fields_json", None)
     return job
 
 

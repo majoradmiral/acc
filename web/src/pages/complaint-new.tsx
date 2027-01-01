@@ -1,4 +1,5 @@
 import * as React from "react";
+import { CheckCircle2 } from "lucide-react";
 
 type Language = "en" | "sw";
 
@@ -66,6 +67,10 @@ const EN = {
   unofficialTranslation: "Kiswahili wording is a plain-language demo translation and must be reviewed before official use.",
   step: (number: number, name: string) => `Step ${number} of 6: ${name}`,
   progress: "Form progress",
+  applicationProgress: "Application progress",
+  completed: "Completed",
+  current: "Current",
+  notStarted: "Not started",
   stepNames: [
     "About you",
     "About the advocate",
@@ -157,6 +162,10 @@ const SW = {
   unofficialTranslation: "Maneno haya ya Kiswahili ni tafsiri rahisi ya onyesho; lazima yapitiwe kabla ya matumizi rasmi.",
   step: (number: number, name: string) => `Hatua ya ${number} kati ya 6: ${name}`,
   progress: "Maendeleo ya fomu",
+  applicationProgress: "Maendeleo ya maombi",
+  completed: "Imekamilika",
+  current: "Sasa",
+  notStarted: "Haijaanza",
   stepNames: [
     "Kuhusu wewe",
     "Kuhusu wakili",
@@ -292,6 +301,7 @@ function TextField({
 export function ComplaintNew() {
   const [language, setLanguage] = React.useState<Language>("en");
   const [step, setStep] = React.useState(0);
+  const [furthestStep, setFurthestStep] = React.useState(0);
   const [values, setValues] = React.useState<IntakeValues>(INITIAL_VALUES);
   const [validationError, setValidationError] =
     React.useState<ValidationError | null>(null);
@@ -369,12 +379,17 @@ export function ComplaintNew() {
       return;
     }
     setValidationError(null);
-    setStep((current) => current + 1);
+    setStep((current) => {
+      const nextStep = current + 1;
+      setFurthestStep((furthest) => Math.max(furthest, nextStep));
+      return nextStep;
+    });
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step === 5) {
+      setFurthestStep(6);
       setFinished(true);
       return;
     }
@@ -384,6 +399,7 @@ export function ComplaintNew() {
   function restart() {
     setValues(INITIAL_VALUES);
     setStep(0);
+    setFurthestStep(0);
     setFinished(false);
     setValidationError(null);
   }
@@ -708,12 +724,63 @@ export function ComplaintNew() {
     );
   }
 
+  const applicationProgress = (allComplete: boolean) => (
+    <section aria-label={copy.applicationProgress} className="rounded-lg border border-slate-200 bg-white p-4">
+      <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {copy.stepNames.map((name, index) => {
+          const completed = allComplete || index < furthestStep;
+          const current = !allComplete && index === step;
+          return (
+            <li
+              key={name}
+              className={[
+                "flex min-h-20 items-start gap-2 rounded-md border p-3",
+                completed
+                  ? "border-green-700 bg-green-50 text-green-950"
+                  : current
+                    ? "border-teal-700 bg-teal-50 text-teal-950"
+                    : "border-slate-300 bg-slate-50 text-slate-600",
+              ].join(" ")}
+              aria-current={current ? "step" : undefined}
+            >
+              {completed ? (
+                <CheckCircle2
+                  className="mt-0.5 shrink-0 text-green-700"
+                  size={18}
+                  aria-hidden="true"
+                />
+              ) : (
+                <span
+                  className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-current text-xs"
+                  aria-hidden="true"
+                >
+                  {index + 1}
+                </span>
+              )}
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">{name}</span>
+                <span className="mt-1 block text-xs">
+                  {completed
+                    ? copy.completed
+                    : current
+                      ? copy.current
+                      : copy.notStarted}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+
   if (finished) {
     return (
       <main id="main" className="mx-auto w-full max-w-3xl space-y-6">
         <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-navy-900">
           {copy.previewComplete}
         </h1>
+        {applicationProgress(true)}
         <p role="status" className="rounded border border-amber-300 bg-amber-50 p-4 text-amber-950">
           {copy.notSubmitted}
         </p>
@@ -775,6 +842,8 @@ export function ComplaintNew() {
           <p className="text-sm text-slate-600">{copy.unofficialTranslation}</p>
         )}
       </header>
+
+      {applicationProgress(false)}
 
       <section aria-label={copy.progress} className="space-y-2">
         <p role="status" aria-live="polite" aria-atomic="true">

@@ -2,14 +2,39 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 import sqlite3
 
-from app.db import load_case, save_case, save_ocr_job, transaction
+from app.db import (
+    load_case,
+    ocr_jobs_for_case,
+    save_case,
+    save_ocr_job,
+    transaction,
+)
 from app.domain.audit import append_audit_event
 from app.domain.evidence import ingest
 from app.pipeline.ocr import OCRPipeline
 from app.services.errors import ServiceError
+
+
+def _masked_metadata(result) -> tuple[str, str, int]:
+    masked_blocks = [
+        {
+            "masked_text": block.masked_text,
+            "block_type": block.block_type,
+            "bbox": block.bbox.model_dump(),
+            "confidence": block.confidence,
+            "requires_review": block.requires_review,
+        }
+        for block in result.blocks
+    ]
+    return (
+        json.dumps(masked_blocks),
+        json.dumps(result.extracted_fields),
+        len(result.findings),
+    )
 
 
 def upload_evidence(
@@ -38,11 +63,21 @@ def upload_evidence(
     try:
         evidence_path = evidence_dir / item.sha256
         result = OCRPipeline().run(evidence_path.read_bytes(), item.filename)
+        masked_blocks_json, extracted_fields_json, redaction_count = (
+            _masked_metadata(result)
+        )
         with transaction(connection):
             save_ocr_job(
                 connection, case_id, item.id, result.engine, "done",
                 None, result.masked_text, result.average_confidence,
                 result.below_threshold,
+                masked_blocks_json,
+                extracted_fields_json,
+                redaction_count,
+                "ocr-pipeline-v1",
+                result.quality_status,
+                result.quality_message,
+                result.deskew_angle,
             )
     except Exception:  # noqa: BLE001 - OCR must not break evidence upload
         pass
@@ -75,11 +110,21 @@ def run_ocr(connection: sqlite3.Connection, case_id: str, evidence_id: str) -> d
     data = evidence_path.read_bytes()
     try:
         result = OCRPipeline().run(data, row["filename"])
+        masked_blocks_json, extracted_fields_json, redaction_count = (
+            _masked_metadata(result)
+        )
         with transaction(connection):
             job_id = save_ocr_job(
                 connection, case_id, evidence_id, result.engine, "done",
                 None, result.masked_text, result.average_confidence,
                 result.below_threshold,
+                masked_blocks_json,
+                extracted_fields_json,
+                redaction_count,
+                "ocr-pipeline-v1",
+                result.quality_status,
+                result.quality_message,
+                result.deskew_angle,
             )
         return {
             "job_id": job_id,
@@ -87,6 +132,12 @@ def run_ocr(connection: sqlite3.Connection, case_id: str, evidence_id: str) -> d
             "average_confidence": result.average_confidence,
             "below_threshold": result.below_threshold,
             "masked_text": result.masked_text,
+            "masked_blocks": json.loads(masked_blocks_json),
+            "extracted_fields": result.extracted_fields,
+            "redaction_count": redaction_count,
+            "quality_status": result.quality_status,
+            "quality_message": result.quality_message,
+            "deskew_angle": result.deskew_angle,
             "findings": [
                 {"entity_type": f.entity_type, "start": f.start, "end": f.end,
                  "replacement": f.replacement}
@@ -106,10 +157,7 @@ def run_ocr(connection: sqlite3.Connection, case_id: str, evidence_id: str) -> d
 def list_ocr_jobs(connection: sqlite3.Connection, case_id: str) -> list[dict]:
     if load_case(connection, case_id) is None:
         raise ServiceError(404, "case not found")
-    rows = connection.execute(
-        "SELECT * FROM ocr_jobs WHERE case_id = ? ORDER BY id", (case_id,)
-    ).fetchall()
-    return [dict(row) for row in rows]
+    return ocr_jobs_for_case(connection, case_id)
 
 
 def verify_evidence(

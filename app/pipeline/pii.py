@@ -9,6 +9,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+import io
+from collections.abc import Sequence
+from typing import Protocol
+
+from PIL import Image, ImageDraw
 
 MASK_TOKENS = {
     "email": "[EMAIL_REDACTED]",
@@ -96,3 +101,32 @@ def mask_pii(
         cursor = finding.end
     masked.append(text[cursor:])
     return "".join(masked), resolved
+
+
+class NormalizedBox(Protocol):
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+
+
+def overlay_redactions(
+    image_data: bytes,
+    boxes: Sequence[NormalizedBox],
+) -> bytes:
+    """Create a PNG visual overlay without returning or logging OCR text."""
+    with Image.open(io.BytesIO(image_data)) as source:
+        image = source.convert("RGB")
+        draw = ImageDraw.Draw(image)
+        width, height = image.size
+        for box in boxes:
+            left = max(0, min(width, round(box.x1 * width)))
+            top = max(0, min(height, round(box.y1 * height)))
+            right = max(0, min(width, round(box.x2 * width)))
+            bottom = max(0, min(height, round(box.y2 * height)))
+            if right > left and bottom > top:
+                draw.rectangle((left, top, right, bottom), fill="black")
+
+        output = io.BytesIO()
+        image.save(output, format="PNG")
+        return output.getvalue()

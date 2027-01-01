@@ -1,4 +1,6 @@
 from evals import run_ocr_pii_eval
+import io
+from PIL import Image
 
 
 def test_synthetic_ocr_pii_dataset_passes_with_zero_leaks():

@@ -34,6 +34,8 @@ describe("guided complaint preview", () => {
 
     const nextHeading = screen.getByRole("heading", { name: "About the advocate" });
     expect(screen.getByRole("status").textContent).toContain("Step 2 of 6");
+    expect(screen.getAllByText("Completed")).toHaveLength(1);
+    expect(screen.getByText("Completed").parentElement?.textContent).toContain("About you");
     await waitFor(() => expect(document.activeElement).toBe(nextHeading));
   });
 
@@ -77,6 +79,7 @@ describe("guided complaint preview", () => {
 
     const completeHeading = screen.getByRole("heading", { name: "Preview complete" });
     expect(completeHeading).toBeTruthy();
+    expect(screen.getAllByText("Completed")).toHaveLength(6);
     await waitFor(() => expect(document.activeElement).toBe(completeHeading));
     expect(screen.getByText(/not sent or saved/i)).toBeTruthy();
     expect(fetch).not.toHaveBeenCalled();

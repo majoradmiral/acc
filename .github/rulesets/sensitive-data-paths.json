@@ -1,0 +1,49 @@
+{
+  "name": "sensitive-data-path-restrictions",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/**"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "file_path_restriction",
+      "parameters": {
+        "restricted_file_paths": [
+          "acc.db",
+          "acc.db-*",
+          "**/acc.db",
+          "**/acc.db-*",
+          "uploads/*",
+          "uploads/**/*",
+          "**/uploads/*",
+          "**/uploads/**/*",
+          ".env",
+          ".env.*",
+          "**/.env",
+          "**/.env.*",
+          "*.db",
+          "*.db-*",
+          "**/*.db",
+          "**/*.db-*",
+          "*.sqlite",
+          "*.sqlite3",
+          "**/*.sqlite",
+          "**/*.sqlite3",
+          "*.pem",
+          "**/*.pem",
+          "*.key",
+          "**/*.key",
+          "*.p12",
+          "**/*.p12",
+          "*.pfx",
+          "**/*.pfx"
+        ]
+      }
+    }
+  ],
+  "bypass_actors": []
+}
