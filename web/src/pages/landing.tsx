@@ -1,91 +1,90 @@
-import * as React from "react";
 import { Link } from "react-router-dom";
-import { Shield, Mail, Phone, Clock, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ArrowRight, BookOpenCheck, FileCheck2, ShieldCheck } from "lucide-react";
 
 const features = [
   {
-    icon: Shield,
-    title: "Safe to file",
-    body: "Your complaint is hashed and timestamped when you submit it. Nothing can be altered without a record.",
+    icon: BookOpenCheck,
+    title: "Explain what happened",
+    body: "A guided preview helps you organise the key details in your own words, without requiring legal terms.",
   },
   {
-    icon: Mail,
-    title: "Get a reply",
-    body: "The advocate you complain about must respond within 14 days. You will be told when a reply arrives.",
+    icon: FileCheck2,
+    title: "Prepare supporting copies",
+    body: "Review a checklist for identity, payment, correspondence, agreements, and relevant court papers.",
   },
   {
-    icon: Clock,
-    title: "Track progress",
-    body: "See every step of your case — from filing to investigation, hearing, and decision — in one place.",
+    icon: ShieldCheck,
+    title: "Understand the next steps",
+    body: "Explore a sample case timeline and see how a complainant-facing status view could work.",
   },
 ];
 
 export function Landing() {
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="container flex items-center justify-between py-4">
-          <Link to="/" className="flex items-center gap-2 font-bold text-xl tracking-tight text-navy-900">
-            <span className="text-teal-600">⚖</span>
-            <span className="font-serif">Complaints Portal</span>
-          </Link>
-          <nav className="flex items-center gap-6">
-            <Link to="/complaints/new" className="btn btn--primary text-sm">
-              File a new complaint
-            </Link>
-            <Link to="/sign-in" className="text-sm font-medium text-slate-600 hover:text-navy-900">
-              Staff sign in
-            </Link>
-          </nav>
-        </div>
-      </header>
-
-      <section className="py-16 bg-slate-50">
-        <div className="container text-center max-w-2xl mx-auto">
-          <h1 className="text-3xl font-bold text-navy-900 mb-6">
-            File a complaint against an advocate
-          </h1>
-          <p className="text-slate-600 text-lg mb-10 leading-relaxed">
-            If an advocate has mishandled your money, refused to release your file, charged unfair fees, or
-            acted unprofessionally, you can file a complaint here. It is free and you do not need a lawyer.
+    <main id="main" className="mx-auto w-full max-w-7xl space-y-12 py-4 sm:py-8">
+      <section className="relative overflow-hidden rounded-3xl bg-navy-900 px-6 py-10 text-white shadow-lg sm:px-10 sm:py-14 lg:px-14">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full border-[48px] border-teal-700/30" />
+        <div className="relative max-w-3xl">
+          <p className="mb-5 inline-flex rounded-full border border-teal-300/40 bg-teal-800/40 px-3 py-1 text-sm font-semibold text-teal-100">
+            Advocates Complaints Commission · Prototype
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link to="/complaints/new" className="btn btn--primary px-8 py-3 text-lg">
-              Start filing <ArrowRight size={20} />
+          <h1 className="max-w-2xl font-serif text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl">
+            A clearer way to prepare a complaint about an advocate.
+          </h1>
+          <p className="mt-5 max-w-2xl text-base leading-7 text-slate-200 sm:text-lg">
+            Find out what information may help, organise your account, and review
+            a sample of how case progress could be shown.
+          </p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Link
+              to="/complaints/new"
+              className="btn btn--primary bg-white text-navy-900 hover:bg-slate-100"
+            >
+              Try the guided form <span className="text-sm font-normal">(demo)</span>
+              <ArrowRight size={18} aria-hidden="true" />
             </Link>
-            <Link to="/dashboard" className="btn btn--secondary px-8 py-3 text-lg">
-              Track an existing case
+            <Link
+              to="/dashboard"
+              className="btn border border-white/40 bg-white/5 text-white hover:bg-white/10"
+            >
+              View sample case tracking
             </Link>
           </div>
+          <p className="mt-6 max-w-2xl rounded-xl border border-amber-200/40 bg-amber-950/30 p-4 text-sm leading-6 text-amber-100">
+            Demonstration only. Do not enter real personal information. The
+            guided form does not submit or save answers; sample cases are not
+            connected to ACC records.
+          </p>
         </div>
       </section>
 
-      <section className="py-16">
-        <div className="container">
-          <h2 className="text-2xl font-bold text-navy-900 mb-10 text-center">
-            What happens when you file
-          </h2>
-          <div className="grid md:grid-cols-3 gap-8">
-            {features.map((feature, i) => (
-              <Card key={i}>
-                <div className="w-10 h-10 rounded bg-teal-100 text-teal-600 flex items-center justify-center mb-4">
-                  <feature.icon size={20} />
-                </div>
-                <h3 className="font-bold text-navy-900 mb-2">{feature.title}</h3>
-                <p className="text-slate-600 text-sm leading-relaxed">{feature.body}</p>
-              </Card>
-            ))}
+      <section aria-labelledby="portal-steps-heading">
+        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="eyebrow">A guided starting point</p>
+            <h2 id="portal-steps-heading" className="mt-2 font-serif text-2xl font-bold text-navy-900 sm:text-3xl">
+              Start with the information you have
+            </h2>
           </div>
+          <Link to="/sign-in" className="font-semibold text-teal-800 underline decoration-teal-300 underline-offset-4">
+            Staff demo sign-in
+          </Link>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {features.map((feature, index) => (
+            <article key={feature.title} className="portal-feature-card">
+              <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-800">
+                <feature.icon size={21} aria-hidden="true" />
+              </div>
+              <p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-teal-800">
+                {String(index + 1).padStart(2, "0")}
+              </p>
+              <h3 className="text-lg font-bold text-navy-900">{feature.title}</h3>
+              <p className="mb-0 mt-2 text-sm leading-6 text-slate-600">{feature.body}</p>
+            </article>
+          ))}
         </div>
       </section>
-
-      <footer className="border-t border-slate-200 bg-slate-50 py-8 mt-auto">
-        <div className="container text-center text-sm text-slate-500">
-          <p>Prototype — not an official government site. Demonstration only.</p>
-        </div>
-      </footer>
-    </div>
+    </main>
   );
 }

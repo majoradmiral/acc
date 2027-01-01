@@ -13,12 +13,12 @@ export function CitizenLayout() {
       </aside>
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar />
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+        <div className="flex-1 overflow-y-auto p-4 lg:p-6">
           <Outlet />
-        </main>
-        <footer className="border-t border-slate-200 bg-slate-50 p-4 text-slate-500 text-sm">
+        </div>
+        <footer className="border-t border-slate-200 bg-slate-50 p-4 text-slate-500 text-sm" aria-label="site footer">
           <p className="text-center">
-            Prototype — not an official government site. Demonstration only.
+            Prototype byVerityCore — not an official government site. Demonstration only.
           </p>
         </footer>
       </div>

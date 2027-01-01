@@ -154,7 +154,7 @@ export function AccessibilityPanel() {
       <Dialog.Trigger asChild>
         <button
           type="button"
-          className="fixed z-[75] bottom-4 left-4 flex items-center gap-2 rounded-full bg-navy-900 text-white px-4 py-2.5 text-sm font-medium shadow-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2"
+          className="fixed z-[75] bottom-4 right-4 flex items-center gap-2 rounded-full bg-navy-900 text-white px-4 py-2.5 text-sm font-medium shadow-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2"
           aria-haspopup="dialog"
           data-testid="accessibility-button"
         >
